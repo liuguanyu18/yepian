@@ -2,12 +2,12 @@
 
 装配关系（全部落在 ``THNL_HARNESS_ROOT`` 内，模板与密封集只读）：
 
-``versions.json`` / ``version_snapshots.json`` / ``audit.jsonl`` / ``ledger.jsonl``
-由上游 ``VersionStore``、``VersionSnapshotRegistry``、``AuditLog``、
-``ResourceLedger`` 维护；``TransactionController`` 负责补丁的
-快照 → 暂存 → 激活 → 评估 → 接受或回滚。
+``versions.json`` / ``version_snapshots.json`` / ``audit.jsonl`` / ``ledger.jsonl`` /
+``reports/`` 由本模块维护。阶段2 起事务不再走上游 ``submit_patch`` 的通过数比较，
+而由 ``GuardAwareController`` 按 M1/M2/M3 规则编排（详见 ``decision.py``）。
 
 三条硬约束：
+
 1. ``THNL_RSI_ENABLED`` 关闭时不做任何文件读写，平台行为与接入前一致；
 2. 平台有任务在运行时拒绝任何事务（单实例并发为 1，禁止抢占资源）；
 3. 未配置 ``THNL_RSI_ADMIN_TOKEN`` 时拒绝写操作（fail-closed）。
@@ -21,16 +21,30 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import ensure_vendor_path
-from .host import SELF_CHECK_TASKS, ThnlHarnessHost
+from .decision import (
+    ACCEPTANCE_RULE,
+    DecisionRules,
+    GuardAwareController,
+    HarnessBaselineNotDiscriminating,
+    assert_discriminating,
+)
+from .host import SELF_CHECK_TASKS, TARGET_TASKS, ThnlHarnessHost
 from .policy import HarnessSlotPolicy
-from .replay import SealedReplay, SealedReplayError, build_evaluator, load_sealed_replay
+from .proposal import RuleTemplateProposer
+from .replay import (
+    SealedReplay,
+    SealedReplayError,
+    build_evaluator,
+    load_evaluator_config,
+    load_sealed_replay,
+)
+from .report import CandidateReportWriter
 
 ensure_vendor_path()
 
 from sciencersi.control.audit import AuditLog  # noqa: E402
 from sciencersi.control.ledger import ResourceLedger  # noqa: E402
 from sciencersi.control.snapshots import VersionSnapshotRegistry  # noqa: E402
-from sciencersi.control.transactions import TransactionController  # noqa: E402
 from sciencersi.domain.patches import HarnessPatch, PatchValidationError  # noqa: E402
 from sciencersi.domain.versions import VersionStore  # noqa: E402
 
@@ -58,13 +72,18 @@ class HarnessService:
         *,
         busy_probe: Callable[[], bool] | None = None,
         repeats: int = 3,
+        on_transaction: Callable[[dict[str, Any]], None] | None = None,
     ):
         self.settings = settings
         self._busy_probe = busy_probe
         self._repeats = repeats
-        self._controller: TransactionController | None = None
+        self._on_transaction = on_transaction
+        self._controller: GuardAwareController | None = None
         self._host: ThnlHarnessHost | None = None
         self._replay: SealedReplay | None = None
+        self._rules: DecisionRules | None = None
+        self._reports: CandidateReportWriter | None = None
+        self._proposer: RuleTemplateProposer | None = None
 
     # ------------------------------------------------------------------ 属性
     @property
@@ -91,6 +110,10 @@ class HarnessService:
     def replay_dir(self) -> Path:
         return Path(self.settings.thnl_replay_dir)
 
+    @property
+    def proposal_dir(self) -> Path:
+        return Path(getattr(self.settings, "thnl_harness_proposal_dir", self.template_dir / "proposals"))
+
     def is_busy(self) -> bool:
         if self._busy_probe is None:
             return False
@@ -107,7 +130,7 @@ class HarnessService:
 
         payload: dict[str, Any] = {
             "enabled": True,
-            "stage": "stage1_read_only_governance",
+            "stage": "stage2_guard_aware_governance",
             "token_configured": self.token_configured,
             "busy": self.is_busy(),
             "paths": {
@@ -115,6 +138,8 @@ class HarnessService:
                 "template_dir": str(self.template_dir),
                 "policy": str(self.policy_path),
                 "sealed_replay": str(self.replay_dir),
+                "proposal_library": str(self.proposal_dir),
+                "reports": str(self.harness_root / "reports"),
                 "read_only": [str(self.policy_path), str(self.template_dir), str(self.replay_dir)],
             },
         }
@@ -130,13 +155,16 @@ class HarnessService:
             {
                 "healthy": True,
                 "capabilities": self._require_host().capabilities(),
+                "decision": self._require_rules().describe(),
+                "baseline": self._baseline_summary(),
                 "active_version": controller.active_version,
                 "versions": [asdict(record) for record in controller.versions.history()],
                 "version_snapshots": self._snapshots_map(),
                 "audit": {"valid": controller.audit.verify(), "event_count": len(audit_events)},
                 "ledger": {"event_count": len(controller.ledger.events())},
                 "sealed": replay.describe(),
-                "acceptance_rule": "所有守卫任务通过，且相对基线至少一项严格改进",
+                "reports": {"count": len(self._require_reports().list(limit=1000))},
+                "acceptance_rule": ACCEPTANCE_RULE,
             }
         )
         return payload
@@ -157,9 +185,38 @@ class HarnessService:
             "patch_id": patch.patch_id,
             "patch_hash": patch.content_hash,
             "evaluation": result.evaluation.to_dict() if result.evaluation else None,
+            "verdict": self._verdict_of(result.transaction_id),
             "error": result.error,
             "audit_valid": controller.audit.verify(),
+            "report": result.transaction_id,
         }
+
+    def propose(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        """规则模板生成提案；``submit=True`` 时立即走同一事务通道。"""
+
+        payload = dict(payload or {})
+        self._guard_write()
+        controller = self._ensure()
+        active = controller.active_version
+        base_version = str(payload.get("base_version") or active).strip()
+        if base_version != active:
+            raise ValueError(f"base version mismatch: expected {active}, got {base_version}")
+        baseline = controller.baseline_evaluation()
+        assert_discriminating(baseline)
+        proposal = self._require_proposer().propose(base_version, baseline)
+        result: dict[str, Any] = {
+            "proposal": proposal.to_dict(),
+            "baseline": {
+                "passed_count": baseline.passed_count,
+                "task_count": len(baseline.task_results),
+                "guards_passed": baseline.guards_passed,
+            },
+        }
+        if bool(payload.get("submit")):
+            if proposal.patch is None:
+                raise ValueError("no rule template matched the observed failures")
+            result["transaction"] = self.submit_patch(proposal.patch)
+        return result
 
     def rollback(self, version_id: str) -> dict[str, Any]:
         self._guard_write()
@@ -180,6 +237,36 @@ class HarnessService:
             "audit_valid": controller.audit.verify(),
         }
 
+    # ------------------------------------------------------------------ 报告与指纹
+    def reports(self, limit: int = 20) -> dict[str, Any]:
+        if not self.enabled:
+            raise HarnessDisabled("harness governance is disabled")
+        return {"enabled": True, "reports": self._require_reports().list(limit=limit)}
+
+    def report(self, transaction_id: str) -> dict[str, Any]:
+        if not self.enabled:
+            raise HarnessDisabled("harness governance is disabled")
+        try:
+            return self._require_reports().load(transaction_id)
+        except KeyError as error:
+            raise ValueError(str(error)) from error
+
+    def fingerprint(self) -> dict[str, Any] | None:
+        """开关开启时给出 harness 版本 facet，供发布指纹与版本账本引用。"""
+
+        if not self.enabled:
+            return None
+        controller = self._ensure()
+        replay = self._require_replay()
+        return {
+            "harness_version": controller.active_version,
+            "harness_tree_sha256": controller.host.render()["config_hash"],
+            "sealed_version": replay.version,
+            "sealed_digest": replay.digest,
+            "decision_model": "guard_aware_v1",
+            "stage": "stage2",
+        }
+
     def verify(self) -> dict[str, Any]:
         """哈希链与密封集自检，供运维巡检调用。"""
 
@@ -193,6 +280,9 @@ class HarnessService:
             "sealed_digest": replay.digest,
             "sealed_version": replay.version,
             "host_healthcheck": self._require_host().healthcheck(),
+            "decision": self._require_rules().describe(),
+            "baseline": self._baseline_summary(),
+            "report_count": len(self._require_reports().list(limit=1000)),
         }
 
     # ------------------------------------------------------------------ 内部
@@ -204,7 +294,7 @@ class HarnessService:
         if self.is_busy():
             raise HarnessBusy("a THNL task is running; harness transactions require an idle platform")
 
-    def _ensure(self) -> TransactionController:
+    def _ensure(self) -> GuardAwareController:
         if self._controller is not None:
             return self._controller
         if not self.enabled:
@@ -218,25 +308,89 @@ class HarnessService:
             policy,
             replay_cases=replay.cases,
         )
-        versions = VersionStore(self.harness_root / "versions.json")
-        snapshots = VersionSnapshotRegistry(self.harness_root / "version_snapshots.json")
-        audit = AuditLog(self.harness_root / "audit.jsonl")
-        ledger = ResourceLedger(self.harness_root / "ledger.jsonl")
-        evaluator = build_evaluator(self.replay_dir)
-
-        controller = TransactionController(
+        rules = self._build_rules()
+        reports = CandidateReportWriter(
+            self.harness_root,
+            sealed=replay.describe(),
+            repeats=self._repeats,
+        )
+        controller = GuardAwareController(
             host,
-            versions,
-            snapshots,
+            VersionStore(self.harness_root / "versions.json"),
+            VersionSnapshotRegistry(self.harness_root / "version_snapshots.json"),
             policy.permission_policy(),
-            evaluator,
-            audit,
-            ledger,
+            build_evaluator(self.replay_dir),
+            AuditLog(self.harness_root / "audit.jsonl"),
+            ResourceLedger(self.harness_root / "ledger.jsonl"),
+            rules,
+            report_writer=reports,
+            on_transaction=self._record_transaction,
         )
         self._bind_sealed_evidence(controller.audit, replay)
         self._host = host
+        self._rules = rules
+        self._reports = reports
+        self._proposer = RuleTemplateProposer(host, policy, self.proposal_dir)
         self._controller = controller
         return controller
+
+    def _build_rules(self) -> DecisionRules:
+        config = load_evaluator_config(self.replay_dir)
+        tolerance = getattr(self.settings, "thnl_harness_metric_tolerance", 0.0)
+        try:
+            tolerance_value = float(tolerance)
+        except (TypeError, ValueError):
+            tolerance_value = 0.0
+        return DecisionRules(
+            metric_tolerance=tolerance_value,
+            metric_directions=dict(config.get("metric_directions") or {}),
+            declared_guards=tuple(str(item) for item in (config.get("guard_tasks") or [])),
+        )
+
+    def _record_transaction(self, event: dict[str, Any]) -> None:
+        if self._on_transaction is None:
+            return
+        patch = event.get("patch")
+        payload = {
+            "transaction_id": event.get("transaction_id"),
+            "status": event.get("status"),
+            "harness_version": event.get("version"),
+            "harness_tree_sha256": event.get("tree_sha256"),
+            "patch_id": getattr(patch, "patch_id", None),
+            "patch_hash": getattr(patch, "content_hash", None),
+        }
+        if self._replay is not None:
+            payload["sealed_version"] = self._replay.version
+            payload["sealed_digest"] = self._replay.digest
+        self._on_transaction(payload)
+
+    def _baseline_summary(self) -> dict[str, Any]:
+        controller = self._controller
+        if controller is None:
+            return {}
+        try:
+            baseline = controller.baseline_evaluation()
+        except Exception as error:
+            return {"error": str(error)}
+        summary: dict[str, Any] = {
+            "passed_count": baseline.passed_count,
+            "task_count": len(baseline.task_results),
+            "guards_passed": baseline.guards_passed,
+        }
+        try:
+            assert_discriminating(baseline)
+            summary["discriminating"] = True
+        except HarnessBaselineNotDiscriminating as error:
+            summary["discriminating"] = False
+            summary["reason"] = str(error)
+        return summary
+
+    def _verdict_of(self, transaction_id: str) -> dict[str, Any] | None:
+        try:
+            report = self._require_reports().load(transaction_id)
+        except (KeyError, ValueError, OSError):
+            return None
+        return report.get("verdict")
 
     def _load_policy(self) -> HarnessSlotPolicy:
         return HarnessSlotPolicy.from_file(self.policy_path)
@@ -245,6 +399,21 @@ class HarnessService:
         self._ensure()
         assert self._host is not None
         return self._host
+
+    def _require_rules(self) -> DecisionRules:
+        self._ensure()
+        assert self._rules is not None
+        return self._rules
+
+    def _require_reports(self) -> CandidateReportWriter:
+        self._ensure()
+        assert self._reports is not None
+        return self._reports
+
+    def _require_proposer(self) -> RuleTemplateProposer:
+        self._ensure()
+        assert self._proposer is not None
+        return self._proposer
 
     def _require_replay(self) -> SealedReplay:
         if self._replay is None:
@@ -275,4 +444,5 @@ class HarnessService:
             case_count=len(replay.cases),
             excluded_count=len(replay.exclusions),
             self_checks=list(SELF_CHECK_TASKS),
+            targets=sorted(TARGET_TASKS),
         )

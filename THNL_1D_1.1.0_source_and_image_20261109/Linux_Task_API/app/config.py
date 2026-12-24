@@ -28,6 +28,16 @@ def _env_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be a boolean (true/false)")
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    value = float(raw)
+    if value < 0:
+        raise ValueError(f"{name} must be >= 0")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     api_host: str
@@ -59,6 +69,8 @@ class Settings:
     thnl_harness_root: Path
     thnl_harness_template_dir: Path
     thnl_harness_policy: Path
+    thnl_harness_proposal_dir: Path
+    thnl_harness_metric_tolerance: float
     thnl_replay_dir: Path
 
     @classmethod
@@ -108,6 +120,10 @@ class Settings:
             thnl_harness_policy=_env_path(
                 "THNL_HARNESS_POLICY", "../THNL/harness/thnl_harness_permissions.yaml"
             ),
-            thnl_replay_dir=_env_path("THNL_REPLAY_DIR", "./sealed/replay_20261224"),
+            thnl_harness_proposal_dir=_env_path(
+                "THNL_HARNESS_PROPOSAL_DIR", "../THNL/harness/proposals"
+            ),
+            thnl_harness_metric_tolerance=_env_float("THNL_HARNESS_METRIC_TOLERANCE", 0.0),
+            thnl_replay_dir=_env_path("THNL_REPLAY_DIR", "./sealed/replay_stage2_20261224"),
             cors_origins=cors_origins,
         )

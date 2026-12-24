@@ -158,11 +158,13 @@ def build_release_fingerprint(
     model_config_sha256: str = "",
     evaluator_binary_sha256: str = "",
     runtime_policy: Mapping[str, Any] | None = None,
+    harness: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """构造任务的完整版本指纹。
 
     契约三元组（format/version/sha256）是硬性要求；其余可选项在缺失时记为
-    ``null``，避免把“未知”伪装成“一致”。
+    ``null``，避免把“未知”伪装成“一致”。``harness`` 只在治理开关开启时传入，
+    关闭时不出现该 facet，指纹与接入前逐字节一致。
     """
 
     contract_format = str(input_contract.get("format") or "").strip()
@@ -186,6 +188,8 @@ def build_release_fingerprint(
         "evaluator_binary_sha256": evaluator_binary_sha256 or None,
         "runtime_policy": dict(runtime_policy or {}),
     }
+    if harness is not None:
+        facets["harness"] = dict(harness)
     return {
         "schema": GOVERNANCE_SCHEMA,
         "fingerprint": sha256_text(canonical_json(facets)),

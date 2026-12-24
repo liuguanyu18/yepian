@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from app.harness.decision import HarnessBaselineNotDiscriminating
 from app.harness.replay import SealedReplayError, load_sealed_replay
 from app.harness.service import (
     HarnessBusy,
@@ -39,7 +40,11 @@ class FakeSettings:
     thnl_replay_dir: Path
 
 
-def build_sealed(root: Path, cases: tuple[str, ...] = ("REPLAY-1",)) -> Path:
+def build_sealed(
+    root: Path,
+    cases: tuple[str, ...] = ("REPLAY-1",),
+    targets: tuple[str, ...] = (),
+) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "cases.jsonl").write_text(
         "".join(
@@ -49,10 +54,15 @@ def build_sealed(root: Path, cases: tuple[str, ...] = ("REPLAY-1",)) -> Path:
         encoding="utf-8",
     )
     (root / "exclusions.jsonl").write_text("", encoding="utf-8")
-    task_ids = list(cases) + SELF_CHECKS
+    task_ids = list(cases) + SELF_CHECKS + list(targets)
     (root / "evaluator.json").write_text(
         json.dumps(
-            {"version": "test-replay-v1", "tasks": task_ids, "guard_tasks": task_ids},
+            {
+                "version": "test-replay-v2",
+                "tasks": task_ids,
+                "guard_tasks": list(cases) + SELF_CHECKS,
+                "metric_directions": {"knowledge_docs": "max"},
+            },
             indent=2,
             sort_keys=True,
         )
@@ -61,7 +71,7 @@ def build_sealed(root: Path, cases: tuple[str, ...] = ("REPLAY-1",)) -> Path:
     )
     manifest = {
         "schema": "thnl.sealed-replay.v1",
-        "evaluator_version": "test-replay-v1",
+        "evaluator_version": "test-replay-v2",
         "files": {
             name: hashlib.sha256((root / name).read_bytes()).hexdigest()
             for name in ("cases.jsonl", "exclusions.jsonl", "evaluator.json")
@@ -77,7 +87,9 @@ class ServiceTestCase(unittest.TestCase):
         self.root = Path(self._temp.name)
         self.template = self.build_template(self.root / "template")
         self.policy_path = self.template / "thnl_harness_permissions.yaml"
-        self.replay = build_sealed(self.root / "sealed")
+        self.replay = build_sealed(
+            self.root / "sealed", targets=("TARGET-KNOWLEDGE-GAP",)
+        )
         self.settings = FakeSettings(
             thnl_rsi_enabled=True,
             thnl_rsi_admin_token="secret-token",
@@ -152,7 +164,7 @@ class ServiceTestCase(unittest.TestCase):
         self.assertEqual(status["sealed"]["case_count"], 1)
         self.assertEqual(status["capabilities"]["required_knowledge"], ["alpha", "beta"])
 
-    def test_complete_baseline_rejects_patch_without_strict_improvement(self) -> None:
+    def test_patch_without_strict_improvement_is_rejected(self) -> None:
         service = self.service()
         active = service.status()["active_version"]
         result = service.submit_patch(
@@ -167,6 +179,9 @@ class ServiceTestCase(unittest.TestCase):
         self.assertTrue(result["audit_valid"])
         self.assertEqual(result["evaluation"]["passed_count"], 4)
         self.assertTrue(result["evaluation"]["guards_passed"])
+        self.assertIsNotNone(result["verdict"])
+        self.assertFalse(result["verdict"]["accepted"])
+        self.assertEqual(result["verdict"]["guards_failed"], [])
 
     def test_missing_knowledge_is_fixed_by_patch_and_accepted(self) -> None:
         self.build_template(self.template, knowledge=("alpha",))
@@ -273,6 +288,93 @@ class ServiceTestCase(unittest.TestCase):
             service.submit_patch({"patch_id": "bad id with space", "base_version": "x", "failure_hypothesis": "h", "operations": []})
         with self.assertRaises(ValueError):
             service.submit_patch({"patch_id": "P8", "base_version": "x", "failure_hypothesis": "h", "operations": [{"action": "replace_instruction", "key": "../escape", "value": "x"}]})
+
+    def test_all_green_baseline_refuses_transaction(self) -> None:
+        green = build_sealed(self.root / "sealed_green")
+        service = self.service(thnl_replay_dir=green)
+        status = service.status()
+        self.assertFalse(status["baseline"]["discriminating"])
+        with self.assertRaises(HarnessBaselineNotDiscriminating):
+            service.submit_patch(
+                self.patch_payload(
+                    "P9",
+                    [{"action": "add_or_update_knowledge", "key": "gamma", "value": "# gamma\n"}],
+                    status["active_version"],
+                )
+            )
+        audit_events = service._ensure().audit.events()
+        self.assertTrue(any(item.get("event_type") == "transaction_refused" for item in audit_events))
+        self.assertTrue(service._ensure().audit.verify())
+
+    def test_guard_regression_is_rejected(self) -> None:
+        service = self.service()
+        active = service.status()["active_version"]
+        broken = INSTRUCTIONS.replace("## 输出要求", "## 备注")
+        result = service.submit_patch(
+            self.patch_payload(
+                "P10",
+                [{"action": "replace_instruction", "key": "instructions", "value": broken}],
+                active,
+            )
+        )
+        self.assertEqual(result["status"], "REJECTED")
+        self.assertEqual(result["active_version"], active)
+        self.assertIn("SELF-INSTRUCTIONS", result["verdict"]["guards_failed"])
+        self.assertTrue(result["verdict"]["regressions"])
+        report = service.report(result["transaction_id"])
+        self.assertEqual(report["status"], "REJECTED")
+        self.assertEqual(report["verdict"]["guards_failed"], ["SELF-INSTRUCTIONS"])
+        self.assertEqual(report["reproduce"]["repeats"], 3)
+
+    def test_target_improvement_is_accepted_and_reported(self) -> None:
+        service = self.service()
+        active = service.status()["active_version"]
+        content = "# BO 停滞诊断\n\n## 诊断步骤\n\n1. 核对契约三元组。\n"
+        result = service.submit_patch(
+            self.patch_payload(
+                "P11",
+                [{"action": "add_or_update_knowledge", "key": "bo_stall_diagnostics", "value": content}],
+                active,
+            )
+        )
+        self.assertEqual(result["status"], "ACCEPTED")
+        self.assertNotEqual(result["active_version"], active)
+        self.assertIn("TARGET-KNOWLEDGE-GAP", result["verdict"]["improvements"])
+        report = service.report(result["transaction_id"])
+        self.assertTrue(report["verdict"]["accepted"])
+        self.assertTrue(report["harness"]["tree_changed"])
+        self.assertEqual(report["versions"]["after"], result["active_version"])
+        self.assertEqual(service.reports()["reports"][0]["transaction_id"], result["transaction_id"])
+
+    def test_proposal_requires_library_and_submits_through_transaction(self) -> None:
+        self.build_template(self.template, knowledge=("alpha",))
+        service = self.service()
+        with self.assertRaises(ValueError):
+            service.propose({"submit": True})
+
+        library = self.template / "proposals" / "knowledge"
+        library.mkdir(parents=True, exist_ok=True)
+        (library / "beta.md").write_text("# beta\n提案库补齐条目\n", encoding="utf-8")
+        result = service.propose({"submit": True})
+        self.assertEqual(result["proposal"]["validation"]["status"], "validated")
+        operations = result["proposal"]["patch"]["operations"]
+        self.assertEqual([item["key"] for item in operations], ["beta"])
+        self.assertEqual(result["transaction"]["status"], "ACCEPTED")
+
+    def test_transaction_hook_receives_version_facet(self) -> None:
+        events: list[dict] = []
+        service = HarnessService(self.settings, on_transaction=events.append)
+        active = service.status()["active_version"]
+        service.submit_patch(
+            self.patch_payload(
+                "P12",
+                [{"action": "add_or_update_knowledge", "key": "bo_stall_diagnostics", "value": "# 诊断\n\n## 诊断步骤\n"}],
+                active,
+            )
+        )
+        self.assertTrue(events)
+        self.assertEqual(events[-1]["status"], "ACCEPTED")
+        self.assertEqual(events[-1]["harness_tree_sha256"], service.fingerprint()["harness_tree_sha256"])
 
     # ------------------------------------------------------------------ 辅助
     def runtime_render(self, service: HarnessService) -> dict:

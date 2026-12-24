@@ -99,5 +99,38 @@ class HarnessPolicyFileTests(unittest.TestCase):
         )
 
 
+class HarnessReportsApiTests(unittest.TestCase):
+    def test_reports_are_hidden_when_switch_off(self) -> None:
+        disabled = replace(main.settings, thnl_rsi_enabled=False)
+        with patch.object(main.harness_service, "settings", disabled):
+            with self.assertRaises(HTTPException) as context:
+                main.harness_reports()
+            self.assertEqual(context.exception.status_code, 404)
+
+    def test_single_report_is_hidden_when_switch_off(self) -> None:
+        disabled = replace(main.settings, thnl_rsi_enabled=False)
+        with patch.object(main.harness_service, "settings", disabled):
+            with self.assertRaises(HTTPException) as context:
+                main.harness_report("X-anything")
+            self.assertEqual(context.exception.status_code, 404)
+
+
+class Stage2SealedSetTests(unittest.TestCase):
+    def test_repository_sealed_set_declares_layers_and_target(self) -> None:
+        import json
+
+        root = main.settings.thnl_replay_dir
+        config = json.loads((root / "evaluator.json").read_text(encoding="utf-8"))
+        self.assertIn("TARGET-KNOWLEDGE-GAP", config["tasks"])
+        self.assertNotIn("TARGET-KNOWLEDGE-GAP", config["guard_tasks"])
+        self.assertEqual(sorted(config["layers"]), ["L1_fingerprint", "L2_contract", "L3_metric"])
+        self.assertEqual(config["metric_directions"]["rounds"], "min")
+        self.assertEqual(config["repeat"], 3)
+
+    def test_repository_stage2_manifest_keeps_stage1_for_history(self) -> None:
+        root = main.settings.thnl_replay_dir
+        self.assertTrue((root.parent / "replay_20261224" / "manifest.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

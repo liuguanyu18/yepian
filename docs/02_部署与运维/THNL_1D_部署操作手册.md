@@ -423,7 +423,7 @@ sudo ./deploy/linux/start.sh ./deploy/config/deployment.env
 
 > HTTP 409 通常是已有任务运行且并发上限为 1。先 `GET /api/v1/tasks` 查看，**不要直接删运行目录**。
 
-### 5.4 harness 治理面（阶段1，默认关闭）
+### 5.4 harness 治理面（阶段2，默认关闭）
 
 仅当需要启用 ScienceRSI 治理面时才配置；不配置时平台行为与出厂一致。
 
@@ -431,19 +431,27 @@ sudo ./deploy/linux/start.sh ./deploy/config/deployment.env
 |---|---|---|
 | `THNL_RSI_ENABLED` | `false` | 总开关；开启后 `/api/v1/governance` 追加 `harness` 块 |
 | `THNL_RSI_ADMIN_TOKEN` | 空 | 写接口令牌；为空时写接口 503（fail-closed） |
-| `THNL_HARNESS_ROOT` | `./data/_harness` | 运行时状态（`active/`、快照、审计链、账本） |
+| `THNL_HARNESS_ROOT` | `./data/_harness` | 运行时状态（`active/`、快照、审计链、账本、`reports/`） |
 | `THNL_HARNESS_TEMPLATE_DIR` | `../THNL/harness` | 槽位模板，只读 |
 | `THNL_HARNESS_POLICY` | `../THNL/harness/thnl_harness_permissions.yaml` | 动作/键白名单 + 槽位契约 |
-| `THNL_REPLAY_DIR` | `./sealed/replay_20261224` | 密封重放集（含 `manifest.json` 哈希清单） |
+| `THNL_HARNESS_PROPOSAL_DIR` | `../THNL/harness/proposals` | 规则模板提案库（`knowledge/`、`instructions/`） |
+| `THNL_HARNESS_METRIC_TOLERANCE` | `0` | 指标回退容差；0 表示任何回退都拒绝 |
+| `THNL_REPLAY_DIR` | `./sealed/replay_stage2_20261224` | 分层密封集（L1 指纹 / L2 契约 / L3 目标） |
 
 运维要点：
 
 1. Python 必须 ≥ 3.11（`vendor/sciencersi/domain/runs.py` 使用 `enum.StrEnum`）。
 2. 写接口要求平台空闲：有任务运行时返回 409，等任务结束后重试。
-3. 巡检：`GET /api/v1/governance` 的 `harness.audit.valid`、`harness.sealed.digest`、`harness.active_version`。
+3. 巡检：`GET /api/v1/governance` 的 `harness.baseline.discriminating`、`harness.audit.valid`、
+   `harness.sealed.digest`、`harness.active_version`、`harness.reports.count`。
 4. 回滚：`POST /api/v1/governance/harness/rollback`，体 `{"version_id": "H-..."}`，头 `X-THNL-RSI-Token`。
-5. 密封集与权限文件属只读资产：不得为“让补丁通过”而修改；被改后 `harness.healthy=false` 并报 `sealed replay file has been modified`。
-6. 阶段1 基线槽位完整，正常结果是 `REJECTED`（守卫全过但无严格改进）；`FAILED` 表示执行异常且已回滚。
+5. 密封集与权限文件属只读资产：不得为“让补丁通过”而修改；被改后 `harness.healthy=false` 并报
+   `sealed replay file has been modified`。
+6. 判定为“守卫全过 + 无任务/指标回退 + 至少一项任务从失败转为通过”。基线必须落在 `[1, N-1]`，
+   全绿或全红时写接口 409（M2），先扩充失败样本或新增 `TARGET-*` 目标。
+7. 提案：`POST /api/v1/governance/harness/proposals`，`{"submit": true}` 直接走事务；提案库缺内容时 400。
+8. 报告：每个已暂存候选落 `data/_harness/reports/<transaction_id>.json`；
+   `GET /api/v1/governance/harness/reports[/{transaction_id}]` 读取，含复现用请求体与 k=3 说明。
 
 ---
 

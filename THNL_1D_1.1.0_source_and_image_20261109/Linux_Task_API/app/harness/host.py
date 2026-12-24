@@ -50,6 +50,18 @@ SELF_CHECK_LABELS = {
     "SELF-TOOL-POLICY": "工具策略满足校验开关与路由要求",
 }
 
+# 阶段2 的分层目标：L3 指标层任务，基线可以失败，用于给“严格改进”留出空间。
+TARGET_TASKS = {
+    "TARGET-KNOWLEDGE-GAP": {
+        "knowledge_id": "bo_stall_diagnostics",
+        "required_marker": "## 诊断步骤",
+        "label": "BO 停滞诊断知识条目可用（阶段2 严格改进目标）",
+    }
+}
+LAYER_SELF = "L2_contract"
+LAYER_REPLAY = "L1_fingerprint"
+LAYER_TARGET = "L3_metric"
+
 
 class HarnessHostError(RuntimeError):
     """主机槽位状态不满足契约。"""
@@ -160,8 +172,19 @@ class ThnlHarnessHost(HostAdapter):
             "task_kinds": {
                 "self_check": list(SELF_CHECK_TASKS),
                 "sealed_replay": sorted(self.replay_cases),
+                "targets": sorted(TARGET_TASKS),
+            },
+            "layers": {
+                LAYER_REPLAY: "密封作业指纹存在且未被改写",
+                LAYER_SELF: "槽位契约自检",
+                LAYER_TARGET: "可改进目标（基线可失败）",
             },
         }
+
+    def instructions_text(self) -> str:
+        """当前激活版本的 instructions 全文（提案器按缺失小节拼接时使用）。"""
+
+        return self._instructions()
 
     def snapshot(self) -> str:
         snapshot_id = f"S-{uuid.uuid4().hex[:12]}"
@@ -263,13 +286,22 @@ class ThnlHarnessHost(HostAdapter):
             raise PermissionError(f"task split is not available to RSI: {task_id}")
         if task_id in SELF_CHECK_TASKS:
             return self._run_self_check(task_id)
+        if task_id in TARGET_TASKS:
+            return self._run_target(task_id)
         if task_id in self.replay_cases:
             case = dict(self.replay_cases[task_id])
+            metrics: dict[str, float] = {}
+            for name in ("total_points", "rounds"):
+                value = case.get(name)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    metrics[name] = float(value)
             return {
                 "task_id": task_id,
                 "passed": True,
                 "source": "sealed_replay",
+                "layer": LAYER_REPLAY,
                 "case": case,
+                "metrics": metrics,
                 "config_hash": self._config_hash(self.active),
             }
         raise KeyError(f"unknown harness task: {task_id}")
@@ -287,6 +319,44 @@ class ThnlHarnessHost(HostAdapter):
             "passed": passed,
             "detail": detail,
             "label": SELF_CHECK_LABELS[task_id],
+            "layer": LAYER_SELF,
+            "config_hash": self._config_hash(self.active),
+        }
+
+    def _run_target(self, task_id: str) -> dict[str, Any]:
+        spec = TARGET_TASKS[task_id]
+        knowledge_dir = self.active / KNOWLEDGE_DIR
+        path = knowledge_dir / f"{spec['knowledge_id']}.md"
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        present = bool(text.strip())
+        marker_present = spec["required_marker"] in text
+        sizes = [
+            item.stat().st_size
+            for item in knowledge_dir.glob("*.md")
+            if item.is_file()
+        ] if knowledge_dir.is_dir() else []
+        detail: dict[str, Any] = {
+            "knowledge_id": spec["knowledge_id"],
+            "present": present,
+            "required_marker": spec["required_marker"],
+            "marker_present": marker_present,
+            "present_ids": self._knowledge_ids(),
+            "missing": [] if present else [spec["knowledge_id"]],
+        }
+        if not present:
+            detail["reason"] = "target knowledge document is missing or empty"
+        elif not marker_present:
+            detail["reason"] = "target knowledge document lacks the required marker"
+        return {
+            "task_id": task_id,
+            "passed": present and marker_present,
+            "detail": detail,
+            "label": spec["label"],
+            "layer": LAYER_TARGET,
+            "metrics": {
+                "knowledge_docs": float(len(self._knowledge_ids())),
+                "knowledge_bytes": float(sum(sizes)),
+            },
             "config_hash": self._config_hash(self.active),
         }
 

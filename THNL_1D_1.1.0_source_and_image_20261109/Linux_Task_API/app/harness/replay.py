@@ -147,6 +147,24 @@ def load_sealed_replay(root: Path) -> SealedReplay:
     )
 
 
+def load_evaluator_config(root: Path) -> dict[str, Any]:
+    """读取密封评估器配置（任务清单、声明守卫、指标方向、重复次数）。"""
+
+    path = Path(root) / EVALUATOR_FILE
+    if not path.is_file():
+        raise SealedReplayError(f"sealed evaluator config not found: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise SealedReplayError(f"sealed evaluator config is not valid JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise SealedReplayError("sealed evaluator config must contain a JSON object")
+    tasks = data.get("tasks")
+    if not isinstance(tasks, list) or not tasks:
+        raise SealedReplayError("sealed evaluator config must declare a non-empty tasks list")
+    return data
+
+
 class StableEvaluator:
     """重复 k 次重放并要求结果一致。"""
 

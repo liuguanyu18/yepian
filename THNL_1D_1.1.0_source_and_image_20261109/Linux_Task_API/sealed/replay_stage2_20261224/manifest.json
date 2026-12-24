@@ -1,0 +1,33 @@
+{
+  "evaluator_version": "thnl-sealed-replay-stage2-20261224",
+  "files": {
+    "cases.jsonl": "aa36bdbd486ff56bb661f31c56e92292a4521a17f40dd68a335487f74acc003f",
+    "evaluator.json": "34713f55d79625be212204c2b10bae615c3f495d524551524f943f47709bc0ed",
+    "exclusions.jsonl": "e95de9d040fd245dd94102180cd9948b339bcfabb54884672dc7d6c2ceda3255"
+  },
+  "rules": {
+    "acceptance": "守卫全过（基线已通过任务全部作为守卫）+ 无任务回退 + 无指标回退 + 至少一项严格改进",
+    "baseline_rule": "基线通过数必须落在 [1, N-1]，全绿或全红时拒绝启动补丁事务（M2）",
+    "decision_model": "guard_aware_v1",
+    "guard_tasks": [
+      "REPLAY-20261118_150954_thnl",
+      "REPLAY-20261119_114010_thnl",
+      "REPLAY-20261119_114917_thnl",
+      "REPLAY-20261210_105341_thnl",
+      "SELF-INSTRUCTIONS",
+      "SELF-KNOWLEDGE",
+      "SELF-TOOL-POLICY"
+    ],
+    "repeat": 3,
+    "targets": [
+      "TARGET-KNOWLEDGE-GAP"
+    ]
+  },
+  "schema": "thnl.sealed-replay.v1",
+  "sealed_at": "2026-12-24",
+  "source": {
+    "note": "L1 只冻结历史作业的可核对指纹；L2 为槽位契约自检；L3 为可改进目标（BO 停滞诊断知识条目），基线可失败，用于给严格改进留出空间。",
+    "runtime_data_root": "d:\\apps\\叶片项目\\THNL_1D_1.1.0_source_and_image_20261109\\Linux_Task_API\\data",
+    "stage1_predecessor": "sealed/replay_20261224（全绿，按 M2 冻结，不再作为阶段2 判定依据）"
+  }
+}
