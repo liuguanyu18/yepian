@@ -423,6 +423,28 @@ sudo ./deploy/linux/start.sh ./deploy/config/deployment.env
 
 > HTTP 409 通常是已有任务运行且并发上限为 1。先 `GET /api/v1/tasks` 查看，**不要直接删运行目录**。
 
+### 5.4 harness 治理面（阶段1，默认关闭）
+
+仅当需要启用 ScienceRSI 治理面时才配置；不配置时平台行为与出厂一致。
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `THNL_RSI_ENABLED` | `false` | 总开关；开启后 `/api/v1/governance` 追加 `harness` 块 |
+| `THNL_RSI_ADMIN_TOKEN` | 空 | 写接口令牌；为空时写接口 503（fail-closed） |
+| `THNL_HARNESS_ROOT` | `./data/_harness` | 运行时状态（`active/`、快照、审计链、账本） |
+| `THNL_HARNESS_TEMPLATE_DIR` | `../THNL/harness` | 槽位模板，只读 |
+| `THNL_HARNESS_POLICY` | `../THNL/harness/thnl_harness_permissions.yaml` | 动作/键白名单 + 槽位契约 |
+| `THNL_REPLAY_DIR` | `./sealed/replay_20261224` | 密封重放集（含 `manifest.json` 哈希清单） |
+
+运维要点：
+
+1. Python 必须 ≥ 3.11（`vendor/sciencersi/domain/runs.py` 使用 `enum.StrEnum`）。
+2. 写接口要求平台空闲：有任务运行时返回 409，等任务结束后重试。
+3. 巡检：`GET /api/v1/governance` 的 `harness.audit.valid`、`harness.sealed.digest`、`harness.active_version`。
+4. 回滚：`POST /api/v1/governance/harness/rollback`，体 `{"version_id": "H-..."}`，头 `X-THNL-RSI-Token`。
+5. 密封集与权限文件属只读资产：不得为“让补丁通过”而修改；被改后 `harness.healthy=false` 并报 `sealed replay file has been modified`。
+6. 阶段1 基线槽位完整，正常结果是 `REJECTED`（守卫全过但无严格改进）；`FAILED` 表示执行异常且已回滚。
+
 ---
 
 ## 6. 故障排查速查

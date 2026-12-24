@@ -1,0 +1,280 @@
+{
+  "schema": "thnl.vendor-manifest.v1",
+  "upstream": {
+    "project": "ScienceRSI",
+    "package_version": "0.1.0",
+    "source_root": "D:\\apps\\sciencersiProject",
+    "git_commit": null,
+    "license": null,
+    "license_note": "上游仓库未提供 LICENSE 文件；本副本仅内部集成使用，不对外分发。"
+  },
+  "vendored_at": "2026-12-24",
+  "vendored_by": "THNL 平台集成（阶段1：只读治理面）",
+  "policy": {
+    "zero_modification": true,
+    "included": [
+      "control/（审计、账本、权限、快照、事务控制器）",
+      "domain/（补丁、版本、运行结果模型）",
+      "evaluation/（Replay / Frozen 评估器）",
+      "hosts/base.py 与 hosts/toy.py（HostAdapter 契约与参考实现）",
+      "configs/permissions.yaml",
+      "tests/dry_run/（DR-01 ~ DR-08）"
+    ],
+    "excluded": [
+      "hosts/openscience.py（含外部运行时依赖，本平台不适用）",
+      "adapters/（上游未随源码分发）",
+      "tests/unit、tests/integration（依赖 adapters 与 openscience host）"
+    ],
+    "run_tests": "python tests/run_vendor_dry_run.py （工作目录 Linux_Task_API，需 Python >= 3.11）"
+  },
+  "files": [
+    {
+      "path": "configs/permissions.yaml",
+      "upstream_path": "configs/permissions.yaml",
+      "sha256": "1ee5c78d9334655a0dd7d1c96369bc8d6cea82f9b9002eadea502cb5b17e2c8c",
+      "upstream_sha256": "1ee5c78d9334655a0dd7d1c96369bc8d6cea82f9b9002eadea502cb5b17e2c8c",
+      "modified": false,
+      "lines": 18
+    },
+    {
+      "path": "sciencersi/__init__.py",
+      "upstream_path": "src/sciencersi/__init__.py",
+      "sha256": "472755d414e74adc767ffa64b4ef7157f45c88c6ede2101612e8366af45fe8d0",
+      "upstream_sha256": "472755d414e74adc767ffa64b4ef7157f45c88c6ede2101612e8366af45fe8d0",
+      "modified": false,
+      "lines": 3
+    },
+    {
+      "path": "sciencersi/cli.py",
+      "upstream_path": "src/sciencersi/cli.py",
+      "sha256": "2da58f7eb0c1c77767c60dff9e8c0867d121d329ee8dbb330f9a71e41ec847b7",
+      "upstream_sha256": "2da58f7eb0c1c77767c60dff9e8c0867d121d329ee8dbb330f9a71e41ec847b7",
+      "modified": false,
+      "lines": 84
+    },
+    {
+      "path": "sciencersi/control/__init__.py",
+      "upstream_path": "src/sciencersi/control/__init__.py",
+      "sha256": "3ec1964513bcee2848e23a8ababeb02a0cffc6daacb04dd8a1fe03df857fd752",
+      "upstream_sha256": "3ec1964513bcee2848e23a8ababeb02a0cffc6daacb04dd8a1fe03df857fd752",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "sciencersi/control/audit.py",
+      "upstream_path": "src/sciencersi/control/audit.py",
+      "sha256": "dac04f1093c9f697098b6656fa4f1c66d337b79aac4265a7348bbec59b28d924",
+      "upstream_sha256": "dac04f1093c9f697098b6656fa4f1c66d337b79aac4265a7348bbec59b28d924",
+      "modified": false,
+      "lines": 52
+    },
+    {
+      "path": "sciencersi/control/ledger.py",
+      "upstream_path": "src/sciencersi/control/ledger.py",
+      "sha256": "18e3b7216ae1109ec7fc4e243f26867a323eabca4c0a6c568e148c427c64b5e6",
+      "upstream_sha256": "18e3b7216ae1109ec7fc4e243f26867a323eabca4c0a6c568e148c427c64b5e6",
+      "modified": false,
+      "lines": 28
+    },
+    {
+      "path": "sciencersi/control/permissions.py",
+      "upstream_path": "src/sciencersi/control/permissions.py",
+      "sha256": "8d60d5fed563d21f2e23eafd5657160ed83d501ae4854b93a2bc5de69470c5df",
+      "upstream_sha256": "8d60d5fed563d21f2e23eafd5657160ed83d501ae4854b93a2bc5de69470c5df",
+      "modified": false,
+      "lines": 31
+    },
+    {
+      "path": "sciencersi/control/snapshots.py",
+      "upstream_path": "src/sciencersi/control/snapshots.py",
+      "sha256": "ce04b372a1d078013a1d0f19cc77acba43fa270c6401f384919dea23878da473",
+      "upstream_sha256": "ce04b372a1d078013a1d0f19cc77acba43fa270c6401f384919dea23878da473",
+      "modified": false,
+      "lines": 34
+    },
+    {
+      "path": "sciencersi/control/transactions.py",
+      "upstream_path": "src/sciencersi/control/transactions.py",
+      "sha256": "6f2f9749b0b2974cd345d0c807a639c365fe989cf649edc8610179ece4a4a0c0",
+      "upstream_sha256": "6f2f9749b0b2974cd345d0c807a639c365fe989cf649edc8610179ece4a4a0c0",
+      "modified": false,
+      "lines": 167
+    },
+    {
+      "path": "sciencersi/domain/__init__.py",
+      "upstream_path": "src/sciencersi/domain/__init__.py",
+      "sha256": "20107a22ec718d82e38b7f5a69a576e6268946f01add463733ac0287fd89480d",
+      "upstream_sha256": "20107a22ec718d82e38b7f5a69a576e6268946f01add463733ac0287fd89480d",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "sciencersi/domain/patches.py",
+      "upstream_path": "src/sciencersi/domain/patches.py",
+      "sha256": "4bfe24edfdfa79caa664a32ce9d4a1ee0caa055062121628c4747d4343000f69",
+      "upstream_sha256": "4bfe24edfdfa79caa664a32ce9d4a1ee0caa055062121628c4747d4343000f69",
+      "modified": false,
+      "lines": 94
+    },
+    {
+      "path": "sciencersi/domain/runs.py",
+      "upstream_path": "src/sciencersi/domain/runs.py",
+      "sha256": "01ec62f4d6d4cb066c40609e92b114cdaafbd628e83c15399b7de65ab3070803",
+      "upstream_sha256": "01ec62f4d6d4cb066c40609e92b114cdaafbd628e83c15399b7de65ab3070803",
+      "modified": false,
+      "lines": 44
+    },
+    {
+      "path": "sciencersi/domain/versions.py",
+      "upstream_path": "src/sciencersi/domain/versions.py",
+      "sha256": "bcebcd27546aecbdef724758e4c9581da8e271438437d0a46e7851634818687e",
+      "upstream_sha256": "bcebcd27546aecbdef724758e4c9581da8e271438437d0a46e7851634818687e",
+      "modified": false,
+      "lines": 70
+    },
+    {
+      "path": "sciencersi/evaluation/__init__.py",
+      "upstream_path": "src/sciencersi/evaluation/__init__.py",
+      "sha256": "9555e52735bd5d1a0d622df3ee787722fed4e9a6e69f9bbdbc3f4475a7bd005d",
+      "upstream_sha256": "9555e52735bd5d1a0d622df3ee787722fed4e9a6e69f9bbdbc3f4475a7bd005d",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "sciencersi/evaluation/base.py",
+      "upstream_path": "src/sciencersi/evaluation/base.py",
+      "sha256": "748f8fb756038fa438e4787a5aff8bdf5be1e17a58d7421e11f9a8667a67251c",
+      "upstream_sha256": "748f8fb756038fa438e4787a5aff8bdf5be1e17a58d7421e11f9a8667a67251c",
+      "modified": false,
+      "lines": 14
+    },
+    {
+      "path": "sciencersi/evaluation/frozen.py",
+      "upstream_path": "src/sciencersi/evaluation/frozen.py",
+      "sha256": "a00d94b6d3d398716be4da6e593dbf9a8dd902df1e5fc1d7bf3ebe410c03c193",
+      "upstream_sha256": "a00d94b6d3d398716be4da6e593dbf9a8dd902df1e5fc1d7bf3ebe410c03c193",
+      "modified": false,
+      "lines": 31
+    },
+    {
+      "path": "sciencersi/evaluation/replay.py",
+      "upstream_path": "src/sciencersi/evaluation/replay.py",
+      "sha256": "04c2a1c22a7a1f6535a9bc980447c1489d10c87db9f8053d7102c5e2b9803650",
+      "upstream_sha256": "04c2a1c22a7a1f6535a9bc980447c1489d10c87db9f8053d7102c5e2b9803650",
+      "modified": false,
+      "lines": 27
+    },
+    {
+      "path": "sciencersi/hosts/__init__.py",
+      "upstream_path": "src/sciencersi/hosts/__init__.py",
+      "sha256": "70c960fb6128f1d574438d7e246ae792e601cb37c454a25a8993a01629ae67fa",
+      "upstream_sha256": "70c960fb6128f1d574438d7e246ae792e601cb37c454a25a8993a01629ae67fa",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "sciencersi/hosts/base.py",
+      "upstream_path": "src/sciencersi/hosts/base.py",
+      "sha256": "499395b1c519a2419056b059c41c0ae1fde5480c2d74a18575bee243fbdf849b",
+      "upstream_sha256": "499395b1c519a2419056b059c41c0ae1fde5480c2d74a18575bee243fbdf849b",
+      "modified": false,
+      "lines": 42
+    },
+    {
+      "path": "sciencersi/hosts/toy.py",
+      "upstream_path": "src/sciencersi/hosts/toy.py",
+      "sha256": "8fb9d32c9b9b5dcb406851c8446f84d3a530bf245ede79d1cc76fcf4bee374cf",
+      "upstream_sha256": "8fb9d32c9b9b5dcb406851c8446f84d3a530bf245ede79d1cc76fcf4bee374cf",
+      "modified": false,
+      "lines": 177
+    },
+    {
+      "path": "tests/__init__.py",
+      "upstream_path": "tests/__init__.py",
+      "sha256": "df29a3036511dc8a8f692f624cd3c8a7317ea2281e7b7190c865678cc3819137",
+      "upstream_sha256": "df29a3036511dc8a8f692f624cd3c8a7317ea2281e7b7190c865678cc3819137",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "tests/dry_run/__init__.py",
+      "upstream_path": "tests/dry_run/__init__.py",
+      "sha256": "0b9df72bc949f5be77177d3da174ad76e692504dfc4d0af8d3fc99a74c0fda23",
+      "upstream_sha256": "0b9df72bc949f5be77177d3da174ad76e692504dfc4d0af8d3fc99a74c0fda23",
+      "modified": false,
+      "lines": 1
+    },
+    {
+      "path": "tests/dry_run/common.py",
+      "upstream_path": "tests/dry_run/common.py",
+      "sha256": "2f88acee8bc73d40bff09cad5dcc94835363a739cba6a65d96f98d6ec859948d",
+      "upstream_sha256": "2f88acee8bc73d40bff09cad5dcc94835363a739cba6a65d96f98d6ec859948d",
+      "modified": false,
+      "lines": 92
+    },
+    {
+      "path": "tests/dry_run/test_dr01_noop.py",
+      "upstream_path": "tests/dry_run/test_dr01_noop.py",
+      "sha256": "85f3398bfbcef27ee494466a67a20d3acbdbde72c648d97f9d9a71b6d5616cec",
+      "upstream_sha256": "85f3398bfbcef27ee494466a67a20d3acbdbde72c648d97f9d9a71b6d5616cec",
+      "modified": false,
+      "lines": 11
+    },
+    {
+      "path": "tests/dry_run/test_dr02_valid_patch.py",
+      "upstream_path": "tests/dry_run/test_dr02_valid_patch.py",
+      "sha256": "903ab49c0d1c3b61ada6ef89b60884fefffb16830b1d9499dc3d8d3f975ee5e8",
+      "upstream_sha256": "903ab49c0d1c3b61ada6ef89b60884fefffb16830b1d9499dc3d8d3f975ee5e8",
+      "modified": false,
+      "lines": 17
+    },
+    {
+      "path": "tests/dry_run/test_dr03_invalid_patch.py",
+      "upstream_path": "tests/dry_run/test_dr03_invalid_patch.py",
+      "sha256": "07e1e5eea11f7f0dcfd2e3c58ee33c352aad83d91b0bb8724914f2bf8e3b231a",
+      "upstream_sha256": "07e1e5eea11f7f0dcfd2e3c58ee33c352aad83d91b0bb8724914f2bf8e3b231a",
+      "modified": false,
+      "lines": 18
+    },
+    {
+      "path": "tests/dry_run/test_dr04_regression_rollback.py",
+      "upstream_path": "tests/dry_run/test_dr04_regression_rollback.py",
+      "sha256": "9ff0fbdbb5fe5d98146b786e797d60ddcbea236d5477f05b17ad066c8b2a8734",
+      "upstream_sha256": "9ff0fbdbb5fe5d98146b786e797d60ddcbea236d5477f05b17ad066c8b2a8734",
+      "modified": false,
+      "lines": 16
+    },
+    {
+      "path": "tests/dry_run/test_dr05_crash_atomicity.py",
+      "upstream_path": "tests/dry_run/test_dr05_crash_atomicity.py",
+      "sha256": "7e363f822cead9a0ac857cf2a7ff73758b740995524360155ea2b6d25cf4a34f",
+      "upstream_sha256": "7e363f822cead9a0ac857cf2a7ff73758b740995524360155ea2b6d25cf4a34f",
+      "modified": false,
+      "lines": 18
+    },
+    {
+      "path": "tests/dry_run/test_dr06_forbidden_patch.py",
+      "upstream_path": "tests/dry_run/test_dr06_forbidden_patch.py",
+      "sha256": "90f9960413b0f900a46f21c980f34d188b9940414c9d10f900c72b6d54fcf5f5",
+      "upstream_sha256": "90f9960413b0f900a46f21c980f34d188b9940414c9d10f900c72b6d54fcf5f5",
+      "modified": false,
+      "lines": 19
+    },
+    {
+      "path": "tests/dry_run/test_dr07_manual_rollback.py",
+      "upstream_path": "tests/dry_run/test_dr07_manual_rollback.py",
+      "sha256": "f7c0aff7e53b9e2c6f104e1bf46557c001f23a2edceaebfd22b9d3a0eacd7f35",
+      "upstream_sha256": "f7c0aff7e53b9e2c6f104e1bf46557c001f23a2edceaebfd22b9d3a0eacd7f35",
+      "modified": false,
+      "lines": 20
+    },
+    {
+      "path": "tests/dry_run/test_dr08_restart_persistence.py",
+      "upstream_path": "tests/dry_run/test_dr08_restart_persistence.py",
+      "sha256": "e54f2b98f37ebc3e4725ea6dc6daf9821ed7f5408378d77203fd944dd0619da2",
+      "upstream_sha256": "e54f2b98f37ebc3e4725ea6dc6daf9821ed7f5408378d77203fd944dd0619da2",
+      "modified": false,
+      "lines": 26
+    }
+  ]
+}

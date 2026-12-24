@@ -1,0 +1,21 @@
+{
+  "guard_tasks": [
+    "REPLAY-20261118_150954_thnl",
+    "REPLAY-20261119_114010_thnl",
+    "REPLAY-20261119_114917_thnl",
+    "REPLAY-20261210_105341_thnl",
+    "SELF-INSTRUCTIONS",
+    "SELF-KNOWLEDGE",
+    "SELF-TOOL-POLICY"
+  ],
+  "tasks": [
+    "REPLAY-20261118_150954_thnl",
+    "REPLAY-20261119_114010_thnl",
+    "REPLAY-20261119_114917_thnl",
+    "REPLAY-20261210_105341_thnl",
+    "SELF-INSTRUCTIONS",
+    "SELF-KNOWLEDGE",
+    "SELF-TOOL-POLICY"
+  ],
+  "version": "thnl-sealed-replay-20261224"
+}

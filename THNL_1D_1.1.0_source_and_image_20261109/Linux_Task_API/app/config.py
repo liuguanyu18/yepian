@@ -16,6 +16,18 @@ def _env_int(name: str, default: int) -> int:
     return value
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} must be a boolean (true/false)")
+
+
 @dataclass(frozen=True)
 class Settings:
     api_host: str
@@ -42,6 +54,12 @@ class Settings:
     knowledge_timeout_seconds: int
     knowledge_data_root: Path
     knowledge_admin_token: str
+    thnl_rsi_enabled: bool
+    thnl_rsi_admin_token: str
+    thnl_harness_root: Path
+    thnl_harness_template_dir: Path
+    thnl_harness_policy: Path
+    thnl_replay_dir: Path
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -83,5 +101,13 @@ class Settings:
             knowledge_timeout_seconds=_env_int("THNL_KNOWLEDGE_TIMEOUT_SECONDS", 10),
             knowledge_data_root=_env_path("THNL_KNOWLEDGE_DATA_ROOT", "./data/_knowledge"),
             knowledge_admin_token=os.getenv("THNL_KNOWLEDGE_ADMIN_TOKEN", "").strip(),
+            thnl_rsi_enabled=_env_bool("THNL_RSI_ENABLED", False),
+            thnl_rsi_admin_token=os.getenv("THNL_RSI_ADMIN_TOKEN", "").strip(),
+            thnl_harness_root=_env_path("THNL_HARNESS_ROOT", "./data/_harness"),
+            thnl_harness_template_dir=_env_path("THNL_HARNESS_TEMPLATE_DIR", "../THNL/harness"),
+            thnl_harness_policy=_env_path(
+                "THNL_HARNESS_POLICY", "../THNL/harness/thnl_harness_permissions.yaml"
+            ),
+            thnl_replay_dir=_env_path("THNL_REPLAY_DIR", "./sealed/replay_20261224"),
             cors_origins=cors_origins,
         )

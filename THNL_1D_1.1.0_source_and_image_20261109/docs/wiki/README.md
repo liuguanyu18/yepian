@@ -30,6 +30,7 @@
 - MAP 计算：**未启用、未验证**。`POST /api/v1/map-analyses` 已就绪，但 v1/v2 叶型库未交付，`map_library_configured=false`；未配置 `PHASE2_MAP_DATA_ROOTS` 时接口返回 400。20 步主链不受影响，`map_run` 不进入主链。
 - Phase2 服务最初作为本仓库的本地扩展引入；自 2026-12-21 起，`VERSION.md`、`DELIVERY.md`、`交付给工程师说明.md`、`ENGINEER_HANDOFF.md`、`docs/工程师接入README.md` 已补充登记 Phase2，release 部署包同步包含 `Phase2/` 目录。`deploy/` 脚本仍未覆盖 Phase2 的依赖安装与 :8081 隧道，需按部署手册 Phase2 章节手动启动。
 - 二阶段报告导出：**HTML / PDF 均按 9 个工具分组**（2026-12-14 验证，作业 `20261210_131142_3697f9`）。42 张图唯一归属（OneDesign 3、BladeShape 5、ChainIO 0、S2 2、S1 13、STAN5 6、CoolingThermal 13、PlotResults 0、MAP 0），无跨工具重复；HTML 为自包含单文件（图片 base64 内联）；PDF 由 Task API `POST /api/v1/phase2/pdf-export` 用本机 headless Edge 渲染后**一键直接下载**（2026-12-14 验证，两次导出均无弹窗、无控制台错误），后端不可用时前端自动回退打印预览弹窗；两种格式共用同一构建函数，模块顺序一致。
+- ScienceRSI 集成：**阶段1（只读治理面）代码已落地、开关默认关闭**。`vendor/` 为上游零修改副本（31 文件，`modified=false`），上游 DR-01~08 在 Python 3.11 下 8/8 通过；`app/harness/` 提供补丁事务、快照回滚、哈希链审计与密封重放（4 例 + 1 exclusion）；`GET /api/v1/governance` 关闭时响应与接入前逐字节一致。本轮 27 例新测试 + 59 例全量测试通过，隔离端口冒烟通过；**未验证**：开关开启下运行真实一维 BO 任务（槽位尚未被主链消费），Windows Evaluator 与契约指纹复测。
 
 ## 维护规则
 

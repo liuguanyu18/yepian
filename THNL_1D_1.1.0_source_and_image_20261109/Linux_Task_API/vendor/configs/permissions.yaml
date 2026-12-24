@@ -1,0 +1,18 @@
+allowed_actions:
+  replace_instruction:
+    - prompt
+  add_or_update_skill: []
+  update_tool_config:
+    - validation_required
+    - route
+  update_mcp_config:
+    - mode
+read_only_assets:
+  - model
+  - evaluator
+  - sealed_test
+  - release_rules
+  - resource_ledger
+forbidden_task_splits:
+  - sealed_test
+  - wet_lab

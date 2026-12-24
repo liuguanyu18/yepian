@@ -47,6 +47,12 @@ from .model_settings import (
 )
 from .assistant import AssistantGateway
 from .chat_store import ChatStore
+from .harness.service import (
+    HarnessBusy,
+    HarnessDisabled,
+    HarnessMisconfigured,
+    HarnessService,
+)
 from .knowledge import KnowledgeGateway
 from .skills import SKILLS
 from .task_store import TaskStore
@@ -63,6 +69,12 @@ runner = DockerRunner(settings, store)
 knowledge_gateway = KnowledgeGateway(settings)
 assistant_gateway = AssistantGateway(settings, knowledge_gateway)
 chat_store = ChatStore(settings.data_root)
+
+# harness 治理面：开关关闭时不会创建任何目录，也不会改变既有接口输出。
+harness_service = HarnessService(
+    settings,
+    busy_probe=lambda: any(meta.get("status") == "running" for meta in store.list()),
+)
 
 GOVERNANCE_DIR = settings.data_root / "_governance"
 GOVERNANCE_LEDGER = governance.VersionLedger(GOVERNANCE_DIR / "versions.jsonl")
@@ -121,6 +133,18 @@ def _require_knowledge_admin(x_knowledge_admin_token: str | None = Header(defaul
     expected = settings.knowledge_admin_token
     if expected and (not x_knowledge_admin_token or not secrets.compare_digest(x_knowledge_admin_token, expected)):
         raise HTTPException(status_code=403, detail="knowledge administration token is invalid")
+
+
+def _require_rsi_admin(x_thnl_rsi_token: str | None = Header(default=None)) -> None:
+    """harness 写接口鉴权：关闭时 404，未配置令牌时 503（fail-closed），令牌不符 403。"""
+
+    if not settings.thnl_rsi_enabled:
+        raise HTTPException(status_code=404, detail="harness governance is disabled")
+    expected = settings.thnl_rsi_admin_token
+    if not expected:
+        raise HTTPException(status_code=503, detail="THNL_RSI_ADMIN_TOKEN is not configured")
+    if not x_thnl_rsi_token or not secrets.compare_digest(x_thnl_rsi_token, expected):
+        raise HTTPException(status_code=403, detail="harness administration token is invalid")
 
 
 def _project_name() -> str:
@@ -327,12 +351,54 @@ def governance_status() -> dict[str, Any]:
         expected_sha256=settings.evaluator_contract_sha256,
         expected_exe_sha256=settings.evaluator_exe_sha256,
     )
-    return {
+    payload: dict[str, Any] = {
         "release": _release_fingerprint(),
         "read_only_targets": GOVERNANCE_POLICY.describe(),
         "ledger": GOVERNANCE_LEDGER.verify(),
         "evaluator": evaluator,
     }
+    # 关闭时不追加任何字段，保证与接入前的响应逐字节一致。
+    if settings.thnl_rsi_enabled:
+        payload["harness"] = harness_service.status()
+    return payload
+
+
+@app.post("/api/v1/governance/harness/patches")
+def harness_submit_patch(
+    payload: dict[str, Any],
+    _: None = Depends(_require_rsi_admin),
+) -> dict[str, Any]:
+    """提交 harness 候选补丁：快照 → 暂存 → 激活 → 重放评估 → 接受或回滚。"""
+
+    try:
+        return harness_service.submit_patch(payload)
+    except HarnessBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HarnessMisconfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/governance/harness/rollback")
+def harness_rollback(
+    payload: dict[str, Any],
+    _: None = Depends(_require_rsi_admin),
+) -> dict[str, Any]:
+    """回滚到历史版本；版本号或快照缺失时返回 400。"""
+
+    try:
+        return harness_service.rollback(str(payload.get("version_id") or ""))
+    except HarnessBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HarnessMisconfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/knowledge/status")
