@@ -116,6 +116,27 @@ class HarnessReportsApiTests(unittest.TestCase):
 
 
 class Stage2SealedSetTests(unittest.TestCase):
+    def test_repository_prompt_slots_exist_for_image_p1(self) -> None:
+        import json
+
+        template = main.settings.thnl_harness_template_dir
+        expected = {
+            *(f"instructions/{name}.md" for name in ("task_parser", "initialization", "surrogate", "acquisition")),
+            *(f"workflows/{name}.md" for name in ("task_parser", "initialization", "surrogate", "acquisition")),
+        }
+        present = {
+            path.relative_to(template / "prompts").as_posix()
+            for path in (template / "prompts").rglob("*.md")
+        }
+        self.assertEqual(present, expected)
+        for name in expected:
+            self.assertTrue((template / "prompts" / name).read_text(encoding="utf-8").strip(), name)
+        policy = json.loads((template / "tool_policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            policy["context_policy"],
+            {"history_items": 8, "item_chars": 8000, "total_chars": 40000},
+        )
+
     def test_repository_sealed_set_declares_layers_and_target(self) -> None:
         import json
 

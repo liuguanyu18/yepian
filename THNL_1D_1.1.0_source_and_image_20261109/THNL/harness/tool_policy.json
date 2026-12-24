@@ -1,4 +1,9 @@
 {
   "route": "verified",
-  "validation_required": true
+  "validation_required": true,
+  "context_policy": {
+    "history_items": 8,
+    "item_chars": 8000,
+    "total_chars": 40000
+  }
 }

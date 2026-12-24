@@ -23,7 +23,11 @@ INSTRUCTIONS = (
 )
 
 
-def build_template(root: Path, knowledge: tuple[str, ...] = ("alpha", "beta")) -> Path:
+def build_template(
+    root: Path,
+    knowledge: tuple[str, ...] = ("alpha", "beta"),
+    prompts: tuple[str, ...] = (),
+) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "instructions.md").write_text(INSTRUCTIONS, encoding="utf-8")
     (root / "tool_policy.json").write_text(
@@ -33,6 +37,11 @@ def build_template(root: Path, knowledge: tuple[str, ...] = ("alpha", "beta")) -
     knowledge_dir.mkdir(exist_ok=True)
     for name in knowledge:
         (knowledge_dir / f"{name}.md").write_text(f"# {name}\n内容\n", encoding="utf-8")
+    if prompts:
+        prompts_dir = root / "prompts" / "instructions"
+        prompts_dir.mkdir(parents=True)
+        for name in prompts:
+            (prompts_dir / f"{name}.md").write_text(f"# {name} 提示词\n内容\n", encoding="utf-8")
     return root
 
 
@@ -63,6 +72,18 @@ def build_policy(root: Path, required: tuple[str, ...] = ("alpha", "beta")) -> H
 
 
 class HostTestCase(unittest.TestCase):
+    def test_prompts_are_part_of_slot_tree_and_hash(self) -> None:
+        template = build_template(self.root / "template_prompts", prompts=("task_parser",))
+        harness_root = self.root / "root_prompts"
+        host = ThnlHarnessHost(harness_root, template, self.policy)
+        rendered = host.render()
+        self.assertIn("instructions/task_parser.md", rendered["slots"]["prompts"])
+        before = rendered["config_hash"]
+        prompt = harness_root / "active" / "prompts" / "instructions" / "task_parser.md"
+        prompt.write_text(prompt.read_text(encoding="utf-8") + "\n追加覆盖\n", encoding="utf-8")
+        self.assertNotEqual(host.render()["config_hash"], before)
+        self.assertEqual(host.capabilities()["slots"], ["instructions", "knowledge", "tool_policy", "prompts"])
+
     def setUp(self) -> None:
         self._temp = tempfile.TemporaryDirectory()
         self.root = Path(self._temp.name)
@@ -91,7 +112,9 @@ class HostTestCase(unittest.TestCase):
     # ------------------------------------------------------------------ 用例
     def test_initializes_active_slots_from_template(self) -> None:
         capabilities = self.host.capabilities()
-        self.assertEqual(capabilities["slots"], ["instructions", "knowledge", "tool_policy"])
+        self.assertEqual(
+            capabilities["slots"], ["instructions", "knowledge", "tool_policy", "prompts"]
+        )
         self.assertEqual(capabilities["required_knowledge"], ["alpha", "beta"])
         self.assertTrue(self.host.healthcheck())
         self.assertEqual(self.host._knowledge_ids(), ["alpha", "beta"])

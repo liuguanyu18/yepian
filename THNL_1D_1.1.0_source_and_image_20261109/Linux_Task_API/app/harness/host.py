@@ -8,6 +8,7 @@
 instructions  ``active/instructions.md``（模型段的工程约束文本）
 knowledge     ``active/knowledge/<id>.md``（可引用的知识条目）
 tool_policy   ``active/tool_policy.json``（校验开关与路由标记）
+prompts       ``active/prompts/{instructions,workflows}/*.md``（镜像外置提示词，只读面）
 ===========  ==========================================================
 
 ``active/`` 由模板目录 ``THNL/harness/`` 首次初始化产生；此后所有变更都必须
@@ -39,6 +40,7 @@ from sciencersi.hosts.base import HostAdapter  # noqa: E402
 INSTRUCTION_FILE = "instructions.md"
 TOOL_POLICY_FILE = "tool_policy.json"
 KNOWLEDGE_DIR = "knowledge"
+PROMPTS_DIR = "prompts"
 INSTRUCTION_SLOT_KEY = "instructions"
 KNOWLEDGE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 FORBIDDEN_TASK_PREFIXES = ("SEALED-", "WET-LAB-", "WETLAB-")
@@ -117,6 +119,9 @@ class ThnlHarnessHost(HostAdapter):
         if knowledge_source.is_dir():
             for path in sorted(knowledge_source.glob("*.md")):
                 shutil.copy2(path, knowledge_destination / path.name)
+        prompts_source = self.template_dir / PROMPTS_DIR
+        if prompts_source.is_dir():
+            shutil.copytree(prompts_source, self.active / PROMPTS_DIR, dirs_exist_ok=True)
 
     # ------------------------------------------------------------------ 槽位读取
     def _slot_paths(self, directory: Path) -> list[Path]:
@@ -124,6 +129,9 @@ class ThnlHarnessHost(HostAdapter):
         knowledge_dir = directory / KNOWLEDGE_DIR
         if knowledge_dir.is_dir():
             paths.extend(sorted(path for path in knowledge_dir.glob("*.md") if path.is_file()))
+        prompts_dir = directory / PROMPTS_DIR
+        if prompts_dir.is_dir():
+            paths.extend(sorted(path for path in prompts_dir.rglob("*.md") if path.is_file()))
         return sorted(paths)
 
     def _config_hash(self, directory: Path) -> str:
@@ -160,7 +168,7 @@ class ThnlHarnessHost(HostAdapter):
     # ------------------------------------------------------------------ 契约方法
     def capabilities(self) -> dict[str, Any]:
         return {
-            "slots": ["instructions", "knowledge", "tool_policy"],
+            "slots": ["instructions", "knowledge", "tool_policy", "prompts"],
             "actions": sorted(self.policy.allowed_actions),
             "allowed_keys": {action: self.policy.allowed_keys(action) for action in self.policy.allowed_actions},
             "required_knowledge": list(self.policy.required_knowledge),
@@ -243,6 +251,16 @@ class ThnlHarnessHost(HostAdapter):
             raise HarnessHostError("restored snapshot failed healthcheck")
 
     def render(self) -> dict[str, Any]:
+        prompts_dir = self.active / PROMPTS_DIR
+        prompts = (
+            {
+                path.relative_to(prompts_dir).as_posix(): _sha256_bytes(path.read_bytes())
+                for path in sorted(prompts_dir.rglob("*.md"))
+                if path.is_file()
+            }
+            if prompts_dir.is_dir()
+            else {}
+        )
         files: dict[str, Any] = {
             INSTRUCTION_FILE: {
                 "length": len(self._instructions()),
@@ -255,6 +273,7 @@ class ThnlHarnessHost(HostAdapter):
                 )
                 for knowledge_id in self._knowledge_ids()
             },
+            PROMPTS_DIR: prompts,
         }
         return {"config_hash": self._config_hash(self.active), "slots": files}
 

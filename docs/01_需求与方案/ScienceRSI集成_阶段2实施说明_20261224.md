@@ -4,7 +4,7 @@
 - 日期：2026-12-24
 - 依据方案：`docs/01_需求与方案/ScienceRSI与THNL集成方案_最终版_v1.0.docx` 表 20（阶段2 任务）
 - 代码位置：git 分支 `feature/sciencersi-stage2`（worktree `_integration`，阶段1 提交 `2bb810d`）
-- 当前状态：判定、提案、报告、指纹四项已落地并通过测试；镜像外置、K4、Pi 扩展、WebUI 面板未实施
+- 当前状态：2A（判定/提案/报告/指纹）已落地并提交；2B 的镜像 `thnl:1.5-p1` 已构建并通过逐字节、指纹与 K4 验证，**尚未切换生产**；2C 未实施
 
 ---
 
@@ -18,8 +18,8 @@
 | 提案器（先规则模板） | 完成 | `app/harness/proposal.py` + `THNL/harness/proposals/` |
 | 每个候选有可复现报告 | 完成 | `app/harness/report.py` + `reports/<transaction_id>.json` |
 | 指纹扩展：harness 版本进入发布指纹与版本账本 | 完成（Task API 侧） | `app/governance.py`、`app/harness/service.py`、`main.py` |
-| Harness 外置 → `thnl:1.5-p1` | **未实施** | 需重建镜像并整套重启服务 |
-| K4 修复（`stop.py` 始终写 checkpoint） | **未实施** | 同上 |
+| Harness 外置 → `thnl:1.5-p1` | 完成（镜像已构建，未切换） | `THNL/image_p1/`、`app/harness_prompts.py`、`app/harness/prompts/**` |
+| K4 修复（`stop.py` 始终写 checkpoint） | 完成（含 p0 复现对照） | `THNL/image_p1/app/subsystems/thnl/modules/stop.py` |
 | Pi 有界上下文扩展 | **未实施** | 依赖 Pi `PreModelRequest` 契约验证 |
 | WebUI 治理面板 | **未实施** | 依赖前端改动与 dist 发布 |
 
@@ -181,6 +181,10 @@ patch_id/patch_hash/sealed_version/sealed_digest`。历史条目不改写，哈�
 | 全量测试 | `Ran 86 tests ... OK` |
 | 隔离端口 8091 冒烟 | `baseline=7/8 discriminating=true`；无令牌 403；提案 `validated`；提交 `ACCEPTED`（`TARGET-KNOWLEDGE-GAP`）；报告 `accepted=true`；`audit.valid=true`；账本新增 1 条；接受后 8/8，再次提交 409 |
 | 生产服务 | 8090/8081/8080 未重启、未改动；本轮全部冒烟使用临时数据根并已清理 |
+| p1 逐字节比对 | 4 个阶段：p0 渲染 = p1 内置默认 = p1 外置默认；只改 1 个外置文件时仅该阶段变化 |
+| p1 关键文件指纹 | 7/7 与仓库源码一致 |
+| p1 K4 | p0 未写 checkpoint（缺陷复现）；p1 写入 `round_index=3, next_phase=surrogate` |
+| p1 镜像内回归 | `Ran 17 tests ... OK`（agentic_bo / evaluator_contract / fixed_input） |
 
 详细命令与输出见 `docs/05_测试与验证/验证记录_ScienceRSI_阶段2_20261224.md`。
 
@@ -199,6 +203,31 @@ patch_id/patch_hash/sealed_version/sealed_digest`。历史条目不改写，哈�
 
 | 批次 | 内容 | 前置与风险 |
 | --- | --- | --- |
-| 2B | 从镜像 tar 提取 `prompts.py` 外置、截断常数改读策略文件、产出 `thnl:1.5-p1`；内置默认与外置渲染逐字节比对；K4 修复（`stop.py` 始终写 checkpoint）；以真实 BO 重放替换 L3 目标 | 需 Docker 重建镜像、`THNL_IMAGE` 切换与五组件整套重启；须先跑基线回归并保留 `thnl:1.5-p0` tar |
-| 2C | Pi 有界上下文队列（依赖 `PreModelRequest` 等价事件验证）；WebUI 版本/补丁/审计/回滚/趋势面板与重放基线报告 | 前端改动需构建并同步 `dist/`，面板数据须与 `/governance` 一致 |
+| 2B（构建与验证） | **已完成**：`thnl:1.5-p1` 覆盖层镜像、提示词/截断常数外置、K4 修复、逐字节与指纹验证 | 不改生产：p0 仍为 `THNL_IMAGE`，p1 仅本地构建 |
+| 2B（切换收尾） | `docker save` 归档、`THNL_IMAGE=thnl:1.5-p1`、活动 Harness 目录只读挂载到 `/app/harness`、五组件整套重启、真实 BO 端到端 | 属生产变更，需单独授权；切换前保留 p0 tar 与回滚脚本 |
+| 2C | Pi 有界上下文队列（已验证 Pi 包内无 `PreModelRequest` 等价事件，按方案放弃该项）；WebUI 版本/补丁/审计/回滚/趋势面板与重放基线报告 | 前端改动需构建并同步 `dist/`，面板数据须与 `/governance` 一致 |
 | 收尾 | 密封集分层复核、每候选抽样复核、G2 判据逐项签核 | 2B/2C 完成后统一执行 |
+
+## 12. 2B 实施结果（镜像 p1，未切换）
+
+- 构建方式：`THNL/image_p1/Dockerfile` 以 `thnl:1.5-p0` 为基线，只覆盖 5 个 Python 文件；
+  提示词与 `tool_policy.json` 在构建时直接取自 `THNL/harness`（治理模板是唯一来源，镜像内不再有第二份副本）；
+  镜像 ID `sha256:bc9269c8…`，标签 `1.5-p1`。构建命令在 `THNL/` 下执行
+  `docker build -f image_p1/Dockerfile -t thnl:1.5-p1 .`。
+- 槽位树：`active/` 新增只读 `prompts/`（`instructions/` 4 个 + `workflows/` 4 个），已计入
+  `config_hash` 与 `capabilities.slots`，快照/回滚/暂存都会携带；补丁动作白名单仍只覆盖
+  `instructions`/`knowledge`/`tool_policy`，`prompts/` 在本批次为只读面。
+- 外置机制：`app/harness_prompts.py` 以 `THNL_HARNESS_DIR`（默认 `/app/harness`）优先，
+  缺失/为空/不可读时回退内置默认值；提示词文件与 `tool_policy.json` 的 `context_policy`
+  都可被只读挂载替换，未挂载时行为与 p0 一致。
+- 逐字节证据：4 个阶段“p0 渲染 = p1 内置默认 = p1 外置默认 = 挂载 active 树”；把
+  `prompts/instructions/task_parser.md` 追加一行后仅 `task_parser` 变化（13348 → 13363 字符），
+  证明文件被真实消费。
+- K4 证据：同一场景 p0 的 checkpoint 为空、p1 写入 `{"round_index": 3, "next_phase": "surrogate"}`；
+  只增加一次既有 `_save_checkpoint` 调用，未改字段。
+- 回归：p1 镜像内 17/17 通过（含与 Windows Evaluator `default_input.json` 的契约哈希比对）；
+  仓库侧 88/88 通过（新增 `prompts/` 槽位哈希与治理模板提示词契约两例）。
+- 未做：`THNL_IMAGE` 切换、Harness 目录挂载、`docker save` 归档、真实 BO 端到端——均在切换收尾时执行，
+  步骤与回滚见 wiki 05「2B 切换与回滚」。
+
+详细证据：`docs/05_测试与验证/验证记录_ScienceRSI_阶段2B_20261224.md`。

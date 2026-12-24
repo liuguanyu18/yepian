@@ -452,6 +452,11 @@ sudo ./deploy/linux/start.sh ./deploy/config/deployment.env
 7. 提案：`POST /api/v1/governance/harness/proposals`，`{"submit": true}` 直接走事务；提案库缺内容时 400。
 8. 报告：每个已暂存候选落 `data/_harness/reports/<transaction_id>.json`；
    `GET /api/v1/governance/harness/reports[/{transaction_id}]` 读取，含复现用请求体与 k=3 说明。
+9. 镜像 p1：`thnl:1.5-p1` 为“提示词/截断常数外置 + K4 修复”的候选镜像（逐字节、7 文件指纹与 K4 已验证），
+   生产当前仍为 `thnl:1.5-p0`。切换需 `docker save` 归档、`THNL_IMAGE=thnl:1.5-p1`、
+   把 `THNL_HARNESS_ROOT\active`（含 `prompts/`）只读挂载到 `/app/harness`、整套重启；
+   步骤与回滚见 [wiki 05-运维与排障](../THNL_1D_1.1.0_source_and_image_20261109/docs/wiki/05-运维与排障.md)
+   的「2B 切换与回滚」。
 
 ---
 
