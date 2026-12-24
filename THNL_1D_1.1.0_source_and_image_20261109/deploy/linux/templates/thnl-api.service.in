@@ -1,0 +1,19 @@
+[Unit]
+Description=THNL Task API
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+WorkingDirectory=@INSTALL_ROOT@/Linux_Task_API
+ExecStart=@INSTALL_ROOT@/Linux_Task_API/.venv/bin/python -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port @API_PORT@ --workers 1
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

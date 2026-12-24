@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>涡轮叶片一维设计</title>
+  <style>
+    :root {
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: #1f2937;
+      background: #f4f6f8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1500px, calc(100% - 32px)); margin: 24px auto 48px; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    h2 { margin: 0 0 6px; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 15px; }
+    p { margin: 0; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; margin-top: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input, textarea { width: 100%; border: 1px solid #d1d5db; border-radius: 7px; padding: 9px 10px; font: inherit; background: #fff; }
+    textarea { min-height: 130px; resize: vertical; line-height: 1.55; }
+    input:focus, textarea:focus { outline: 2px solid #dbeafe; border-color: #60a5fa; }
+    .api-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; margin-top: 14px; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+    button { border: 0; border-radius: 7px; padding: 9px 18px; font: inherit; cursor: pointer; background: #2563eb; color: #fff; }
+    button.secondary { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .message { font-size: 13px; color: #4b5563; }
+    .message.error { color: #b91c1c; }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; color: #4b5563; font-size: 13px; }
+    .status-grid { display: grid; grid-template-columns: repeat(6, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric { border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 12px; background: #fafafa; }
+    .metric span { display: block; color: #6b7280; font-size: 12px; margin-bottom: 4px; }
+    .metric strong { font-size: 16px; font-weight: 650; word-break: break-all; }
+    .subgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; min-height: 80px; }
+    .table-wrap { overflow: auto; max-height: 460px; margin-top: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+    table { border-collapse: collapse; min-width: 100%; white-space: nowrap; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e5e7eb; border-right: 1px solid #f0f1f3; padding: 7px 9px; text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; z-index: 1; background: #f8fafc; font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .plain-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.65; }
+    .empty { color: #9ca3af; font-size: 13px; padding: 12px 0; }
+    .result-summary { display: grid; grid-template-columns: repeat(3, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+    @media (max-width: 1000px) {
+      .status-grid { grid-template-columns: repeat(3, 1fr); }
+      .form-grid, .subgrid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      main { width: min(100% - 20px, 1500px); margin-top: 12px; }
+      .status-grid, .result-summary { grid-template-columns: 1fr 1fr; }
+      .api-row { grid-template-columns: 1fr; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>涡轮叶片一维设计</h1>
+
+  <section class="panel">
+    <h2>设计输入</h2>
+    <div class="api-row">
+      <label for="baseUrl">API 地址</label>
+      <input id="baseUrl" value="http://127.0.0.1:8090" />
+    </div>
+    <div class="form-grid">
+      <div>
+        <label for="fixedValues">指定的固定值</label>
+        <textarea id="fixedValues">设计对象：高压涡轮
+涡轮级数：1级
+涡轮膨胀比：1.8
+进口总压：1080Kpa
+总温：1913.64K
+进口流量：1080.28kg/s</textarea>
+      </div>
+      <div>
+        <label for="intelligentParameters">待智能推荐的参数</label>
+        <textarea id="intelligentParameters">反力度（0.3-0.55）、速度比（0.6-0.85）、ALF1（-60--80）、Rm1/Rm2（0.98-1.02）、载荷系数（0.5-2）、导叶弦长、动叶弦长</textarea>
+      </div>
+      <div>
+        <label for="secondaryParameters">次优的待推荐参数</label>
+        <textarea id="secondaryParameters">转速、膨胀比、效率（0.9）、SR_Loss（0.75）、Gcv1(%)、Pcv1、Tcv1、Gcv2、Pcv2、Tcv2、Gcr1(%)、Pcr1、Tcr1、Gcr2、Pcr2、Tcr2</textarea>
+      </div>
+      <div>
+        <label for="conditions">判定条件</label>
+        <textarea id="conditions">① 导叶、动叶高度H不能低于10mm
+② AN^2值不能超过37*10^6
+③ 涡轮导叶出口气流角度Ma1不大约1.5
+④ 涡轮导叶高度/涡轮导叶弦长范围在1-3
+⑤ 涡轮动叶出口气流角Alf2范围（-10-10）</textarea>
+      </div>
+    </div>
+    <details>
+      <summary>查看提交内容</summary>
+      <pre id="inputPreview"></pre>
+    </details>
+    <div class="actions">
+      <button id="startBtn">启动任务</button>
+      <button id="stopBtn" class="secondary" disabled>停止任务</button>
+      <span id="message" class="message"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>运行状态</h2>
+    <div class="status-grid">
+      <div class="metric"><span>运行 ID</span><strong id="runId">-</strong></div>
+      <div class="metric"><span>运行状态</span><strong id="status">-</strong></div>
+      <div class="metric"><span>当前阶段</span><strong id="phase">-</strong></div>
+      <div class="metric"><span>优化轮次</span><strong id="round">-</strong></div>
+      <div class="metric"><span>推荐批次</span><strong id="proposalCount">0</strong></div>
+      <div class="metric"><span>可行结果</span><strong id="feasibleCount">0</strong></div>
+    </div>
+    <div class="subgrid">
+      <div class="box">
+        <h3>计算统计</h3>
+        <div id="countSummary" class="empty">暂无数据</div>
+      </div>
+      <div class="box">
+        <h3>当前评估情况</h3>
+        <div id="evaluationState" class="empty">尚未开始评估</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>任务解析结果</h2>
+    <div class="subgrid">
+      <div class="box">
+        <h3>设计摘要</h3>
+        <div id="taskSummary" class="empty">任务仍在解析中</div>
+      </div>
+      <div class="box">
+        <h3>固定参数</h3>
+        <div id="fixedInput" class="empty">暂无数据</div>
+      </div>
+      <div class="box">
+        <h3>待推荐参数</h3>
+        <div id="candidateParameters" class="empty">暂无数据</div>
+      </div>
+      <div class="box">
+        <h3>判定条件</h3>
+        <div id="objectiveRules" class="empty">暂无数据</div>
+      </div>
+    </div>
+    <div id="unresolvedBox" class="box" style="margin-top:14px; display:none">
+      <h3>未识别内容</h3>
+      <div id="unresolvedItems"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>当前推荐批次</h2>
+    <div id="proposalTable" class="table-wrap"><div class="empty">暂无推荐批次</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>候选点</h2>
+    <div id="candidatePointTable" class="table-wrap"><div class="empty">暂无候选点</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>评估结果</h2>
+    <div id="evaluationTable" class="table-wrap"><div class="empty">暂无评估结果</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Belief</h2>
+    <div class="box" style="margin-top:12px"><pre id="belief">暂无内容</pre></div>
+  </section>
+
+  <section class="panel">
+    <h2>最终结果</h2>
+    <div id="resultSummary" class="result-summary"></div>
+    <div id="finalTable" class="table-wrap"><div class="empty">任务尚未完成</div></div>
+  </section>
+
+  <script type="module" src="./demo_frontend.js"></script>
+</main>
+</body>
+</html>

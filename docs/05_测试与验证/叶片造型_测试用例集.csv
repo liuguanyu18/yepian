@@ -1,0 +1,53 @@
+﻿用例ID,维度,优先级,前置条件,输入/操作,预期结果,实测结果,判定,证据/备注
+TC-I-01,输入合法边界,P0,Standalone\BladeShape 可执行,export --input examples\blade.cctx --out 新目录,退出码0；ok=true；两个输出存在,"退出码0；ok=true；268,801 B / 43,631 B",通过,verification\bladeshape_run\result.json
+TC-I-02,输入合法边界,P1,基线 cctx 副本,将 bladeNo 1 的 chordAxial 设为 42.8765,输出 section4 轴向弦长与输入偏差≤0.002 mm,未执行,待执行,文档（一）参数传递值
+TC-I-03,输入合法边界,P1,基线 cctx 副本,将 bladeNo 1 的 beta2E 设为 14.9,几何可生成；角度无输出元数据,未执行,待执行（部分不可验证）,文档（一）；产物无角度字段
+TC-I-04,输入合法边界,P1,基线 cctx 副本,三截面半径取 316/358/400（基线）,输出截面半径 316/330/344/358/372/386/400,实测一致；截面4=42.8759 mm,通过,验证记录 V3
+TC-I-05,输入合法边界,P2,基线 cctx 副本,仅保留 1 个 bladeNo 段,明确报错或生成单截面；不得静默异常,未执行,待执行,需明确单段是否合法
+TC-I-06,输入合法边界,P2,构造 7 段 cctx,7 个 bladeNo，半径 316–400 均匀分布,输出 7 截面且顺序正确,未执行,待执行,文档（四）1）要求 7 截面
+TC-I-07,输入合法边界,P2,dup_blade.cctx,bladeNo 1 改为重复 bladeNo 0,按标识重复处理或报错；输出应与基线等价,ok=true；产物 SHA 与基线完全相同,通过（行为）,verification\_neg\out6
+TC-I-08,输入合法边界,P2,基线 cctx 副本,字段间增加空格、CRLF 换行,正常解析，结果与基线数值等价,未执行,待执行,格式鲁棒性
+TC-I-09,输入合法边界,P3,基线 cctx 副本,追加未知键 unknownKey = 1,忽略未知键或给出警告；不得崩溃,未执行,待执行,前向兼容
+TC-I-10,输入合法边界,P3,基线 cctx 副本,坐标保留 17 位有效数字（基线已满足）,解析后精度损失≤1e-12,基线通过,通过,V7 数值比对
+TC-I-11,输入合法边界,P2,基线 cctx 副本,bladeNumber 改为 1,输出 number_of_blades=1；无除零,未执行,待执行,边界叶片数
+TC-N-01,异常输入,P0,无,--input 指向不存在的文件,退出码非0；ok=false；错误可读,退出码1；ok=false；No such file,通过（拒绝）,verification\_neg\out2b
+TC-N-02,异常输入,P0,无,缺少 --input 参数,argparse 用法提示；退出码2,退出码2；required: --input,通过（拒绝）,验证记录 N4
+TC-N-03,异常输入,P1,空文件,--input empty.cctx,结构化错误并指出空文件,退出码1；ok=false；list index out of range,通过（拒绝）/提示差,本次实测
+TC-N-04,异常输入,P1,trunc.cctx,仅保留 1 个 bladeNo 段,结构化错误并指出缺失段落,退出码1；invalid literal for int(): 'Coordinate',通过（拒绝）/提示差,验证记录 N3
+TC-N-05,异常输入,P2,trunc1.cctx,Bezier 控制点块中途截断,结构化错误并指出缺失块,未执行,待执行,verification\_neg\trunc1.cctx
+TC-N-06,异常输入,P1,neg_radius.cctx,首段半径改为 -316.0,拒绝非法半径,ok=true；仍产出 geomTurbo（9ee3273d…）,不通过,D3；verification\_neg\out5
+TC-N-07,异常输入,P1,cctx 副本,bladeNo 1 半径改为 0.0,拒绝并说明半径范围,退出码1；below interpolation range 316.0,通过（拒绝）,本次实测
+TC-N-08,异常输入,P1,cctx 副本,bladeNo 1 半径改为 500.0,拒绝并说明超出通道,退出码1；above maximum 400.0,通过（拒绝）,本次实测
+TC-N-09,异常输入,P1,cctx 副本,bladeNo 1 chordAxial 改为 0.0,拒绝非法弦长,ok=true；产出新几何,不通过,D3；本次实测
+TC-N-10,异常输入,P1,cctx 副本,bladeNo 1 chordAxial 改为负值,拒绝非法弦长,ok=true；产出新几何,不通过,D3；本次实测
+TC-N-11,异常输入,P1,cctx 副本,bladeNo 1 beta2E 改为 90.0,拒绝越界出口角,ok=true；产出新几何,不通过,D3；本次实测
+TC-N-12,异常输入,P1,cctx 副本,bladeNo 1 beta2E 改为 -90.0,拒绝越界出口角,ok=true；产出新几何,不通过,D3；本次实测
+TC-N-13,异常输入,P2,cctx 副本,bladeNumber 全部改为 0,结构化错误并说明叶片数必须>0,退出码1；float division by zero,通过（拒绝）/提示差,本次实测
+TC-N-14,异常输入,P1,cctx 副本,bladeNo 1 半径改为 nan,拒绝非有限值,退出码1；`x` array is all-nan,通过（拒绝）,本次实测
+TC-N-15,异常输入,P1,cctx 副本,bladeNo 1 chordAxial 改为 inf,拒绝非有限值,退出码1；`x` array is all-nan,通过（拒绝）,本次实测
+TC-N-16,异常输入,P2,cctx 副本,删除 bladeNo 2 段（仅两段）,明确报错或支持两段,退出码1；invalid literal for int(): 'Coordinate',通过（拒绝）/提示差,本次实测
+TC-N-17,异常输入,P1,已存在输出目录,--out 指向已存在目录,结构化错误；退出码非0,退出码1；未捕获 FileExistsError 堆栈,不通过（健壮性）,D4；verification\_neg\n1.log
+TC-N-18,异常输入,P3,GBK/UTF-16 编码 cctx,以非 UTF-8 编码保存,按约定报编码错误或自动识别,未执行,待执行,编码鲁棒性
+TC-N-19,异常输入,P3,cctx 副本,同一段内重复 radius 键,取最后一个或报错，行为需明确,未执行,待执行,键冲突
+TC-N-20,异常输入,P2,cctx 副本,半径顺序改为 358/316/400,拒绝非单调半径或明确插值规则,未执行,待执行,展向顺序
+TC-O-01,输出完整性,P0,正常导出,检查 blade.cood、blade.geomTurbo,两文件存在且非空,"268,801 B / 43,631 B",通过,V1
+TC-O-02,输出完整性,P0,正常导出,检查 result.json 契约字段,含 ok/version/tool/command/input/geometry/cood,字段齐全,通过,V1
+TC-O-03,输出完整性,P1,正常导出,检查 geomTurbo 头,GEOMETRY TURBO / VERSION 5.3 / TOLERANCE,一致,通过,V2
+TC-O-04,输出完整性,P1,正常导出,统计 P/S 截面与点数,7+7 截面，各 300 点,一致,通过,V2
+TC-O-05,输出完整性,P1,正常导出,统计 hub/shroud 通道曲线,各 161 点,一致,通过,V2
+TC-O-06,输出完整性,P1,正常导出,检查 units 与坐标量级,units=1，坐标约 300–550 = mm,一致,通过,V2
+TC-O-07,输出完整性,P1,正常导出,检查 number_of_blades,=42，与 cctx 一致,一致,通过,V2
+TC-O-08,输出完整性,P2,正常导出,检查 cood 头与分节标记,头 42/7；7 处 80/80；470 行,一致,通过,本次结构解析
+TC-O-09,输出完整性,P1,同输入两次运行,两次导出到不同新目录,输出 SHA 完全一致（确定性）,未执行,待执行,回归基线
+TC-O-10,输出完整性,P1,参考 geomTurbo,与参考件逐 token 比对,最大绝对偏差≤1e-12 mm,"13,487 tokens 对齐；最大 2.274e-13",通过,D1；既有记录
+TC-O-11,输出完整性,P1,参考 geomTurbo,比较 SHA-256,与参考件字节一致,复现 40b3c454… vs 参考 7602cf90…,不通过（口径冲突）,D1
+TC-O-12,输出完整性,P2,正常导出,扫描输出中的 NaN/Inf,无 NaN/Inf,无,通过,本次实测
+TC-O-13,输出完整性,P2,正常导出,检查坐标是否落在 hub/shroud 通道,截面坐标在通道内,一致,通过,V3
+TC-F-01,数据流转,P0,正常导出,ChainIO sections --input blade.geomTurbo,生成 7 个 iblade2D.dat,退出码0；7 文件各约 27.4 KB,通过,V5
+TC-F-02,数据流转,P1,正常导出,核对 ChainIO 半径顺序,316/330/344/358/372/386/400,一致,通过,V5
+TC-F-03,数据流转,P0,正常导出,S2 run --cood blade.cood --geometry blade.geomTurbo,"收敛；静叶出口静压≈1,314,700 Pa","收敛；1,314,700.0 Pa",通过,V6
+TC-F-04,数据流转,P1,正常导出,blade.cood 与 S2 COORD1 数值比对,数值等价（≤1e-12）,470 行；最大偏差<1e-12,通过,V7
+TC-F-05,数据流转,P1,正常导出,CoolingThermal --phase geometry,几何/配准可被冷却链消费,未执行,待执行,需端壁配准
+TC-F-06,数据流转,P1,1D 输出 stator_out.dat,43 mm / ALF1=-75 映射到 cctx,轴向弦长 42.8765±0.002；出角 14.9±0.01,cctx 42.876574 / 14.901254,通过（人工映射）,无直接字段，需人工录入
+TC-F-07,数据流转,P2,含空格路径,--out 含空格路径,正常生成,已记录 shell 支持，未独立复验,待执行,validation.json
+TC-F-08,数据流转,P2,非 ASCII 路径,--out 中文路径,正常生成,本次实测均在工作区中文路径下通过,通过,本次实测

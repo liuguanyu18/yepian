@@ -1,0 +1,15 @@
+[Unit]
+Description=Forward THNL containers to the Windows Evaluator SSH tunnel
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:@FORWARD_PORT@,bind=@DOCKER_GATEWAY@,fork,reuseaddr TCP:127.0.0.1:@TUNNEL_PORT@
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

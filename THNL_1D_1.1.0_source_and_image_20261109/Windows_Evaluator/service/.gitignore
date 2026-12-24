@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+/.pytest_cache/
+
+# 每次评估都会生成独立 job 目录，里面包含 input/result/stdout/stderr。
+# 这些是运行产物，不建议提交到版本库。
+runtime/jobs/
+runtime/manual_real_exe/
+/runtime/
+runtime/test_tmp/
+/.agents
+/.codex
+start.txt
+/docker/one-d-design-service.tar

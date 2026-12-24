@@ -1,0 +1,15 @@
+{
+  "exe_path": "../release/1D_Design.exe",
+  "fixed_arguments": [
+    "--cli"
+  ],
+  "input_argument": "--input_file",
+  "output_argument": "--out_file",
+  "default_input_path": "default_input.json",
+  "work_root": "runtime/jobs",
+  "timeout_seconds": 3,
+  "max_grid_points": 1000,
+  "max_concurrent_executions": 4,
+  "launch_via_cmd": true,
+  "keep_failed_point_artifacts": true
+}

@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "format": "1d_design_input",
+    "version": 1
+  },
+  "total_parameters": {
+    "p4_kpa": 1080,
+    "t4_k": 1913.64,
+    "mass_flow_kg_s": 108.28,
+    "pi_turbine": 3.096,
+    "fratio": 0.06,
+    "cfc": 0.85,
+    "cfh": 0.15
+  },
+  "compressor_mass_flow_kg_s": 160,
+  "stage_count": 2,
+  "stages": [
+    {
+      "index": 1,
+      "name": "Stage_01",
+      "design": {
+        "n_rotating_rpm": 10500,
+        "pi_stage": 1.8,
+        "lu_stage": 1.6,
+        "w_stage": 0.4,
+        "miu_stage": 0.8,
+        "alf1_stage_deg": -68,
+        "eff_stage": 0.9,
+        "rm_stage": 1,
+        "loss_sr": 0.8,
+        "chord_s_mm": 65,
+        "chord_r_mm": 60
+      },
+      "cooling": {
+        "gcv1_percent": 8.02,
+        "pcv1_kpa": 1156,
+        "tcv1_k": 644,
+        "gcv2_percent": 1.91,
+        "pcv2_kpa": 1156,
+        "tcv2_k": 644,
+        "gcr1_percent": 3.03,
+        "pcr1_kpa": 1156,
+        "tcr1_k": 644,
+        "gcr2_percent": 1.3,
+        "pcr2_kpa": 1156,
+        "tcr2_k": 644
+      }
+    },
+    {
+      "index": 2,
+      "name": "Stage_02",
+      "design": {
+        "n_rotating_rpm": 10500,
+        "pi_stage": 1.72,
+        "lu_stage": 1.25,
+        "w_stage": 0.4,
+        "miu_stage": 0.8,
+        "alf1_stage_deg": -60,
+        "eff_stage": 0.9,
+        "rm_stage": 1,
+        "loss_sr": 0.8,
+        "chord_s_mm": 65,
+        "chord_r_mm": 60
+      },
+      "cooling": {
+        "gcv1_percent": 1.71,
+        "pcv1_kpa": 1156,
+        "tcv1_k": 644,
+        "gcv2_percent": 1.48,
+        "pcv2_kpa": 1156,
+        "tcv2_k": 644,
+        "gcr1_percent": 1.14,
+        "pcr1_kpa": 1156,
+        "tcr1_k": 644,
+        "gcr2_percent": 1.75,
+        "pcr2_kpa": 1156,
+        "tcr2_k": 644
+      }
+    }
+  ]
+}

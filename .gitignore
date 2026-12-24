@@ -1,0 +1,54 @@
+# THNL 平台代码基线仓库
+# 原则：只纳入可审计的业务源码、配置模板、脚本与文档；
+#      镜像 tar、工具链运行时、作业产物、依赖目录、日志、二进制发布物一律排除。
+
+# ---------- 通用 ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+node_modules/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# ---------- 密钥与本地配置 ----------
+.env
+.env.local
+*.bak-*
+sciencersi_local*
+
+# ---------- 工作区内的非代码资产 ----------
+/.trae/
+/.screenshots/
+/.uploads/
+/rea_decompiled/
+/verification/
+/release/
+/StatorToolchain_Shared/
+/StatorToolchain_Standalone/
+/docs/06_归档_原始交付/
+
+# ---------- THNL 交付包 ----------
+/THNL_1D_1.1.0_source_and_image_20261109/THNL/image/
+/THNL_1D_1.1.0_source_and_image_20261109/THNL/workspace/
+/THNL_1D_1.1.0_source_and_image_20261109/THNL/examples/*.tar
+/THNL_1D_1.1.0_source_and_image_20261109/Phase2/runs/
+/THNL_1D_1.1.0_source_and_image_20261109/Phase2/tools/
+/THNL_1D_1.1.0_source_and_image_20261109/Phase2/logs/
+/THNL_1D_1.1.0_source_and_image_20261109/Linux_Task_API/data/
+/THNL_1D_1.1.0_source_and_image_20261109/Linux_Task_API/logs/
+/THNL_1D_1.1.0_source_and_image_20261109/WebUI/logs/
+/THNL_1D_1.1.0_source_and_image_20261109/WebUI/webui.detached.log
+/THNL_1D_1.1.0_source_and_image_20261109/Windows_Evaluator/release/
+/THNL_1D_1.1.0_source_and_image_20261109/Windows_Evaluator/service/runtime/
+
+# ---------- 二进制与归档 ----------
+*.tar
+*.tar.gz
+*.zip
+*.7z
+*.exe
+*.dll

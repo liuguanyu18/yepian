@@ -1,0 +1,69 @@
+project_name: "thnl"
+workspace_base_dir: "workspace"
+max_rounds: 20
+validation_max_retries: 3
+# Counted in successful evaluator result rows (data/index.json successful_result_count).
+min_observations_before_stop: null
+min_feasible_results: 20
+max_feasible_results: 50
+# Evaluator endpoint seen from the THNL container.
+# Same Windows PC + Docker Desktop: use host.docker.internal.
+# Different Windows evaluator PC: replace with http://<WINDOWS_IP>:8080.
+#如果Evaluator服务服务运行在同一台PC机上，以下可保持不变
+windows_base_url: "http://host.docker.internal:8080"
+#否则需要中转，例如当服务运行在另一台机器的192.168.1.100:8080时
+# windows_base_url: "http://192.168.1.100:8080"
+
+http_timeout_seconds: 60
+use_mock_evaluator: false
+
+# Pi RPC model configuration. Secrets and the compatible endpoint are read from .env.
+model:
+  provider: openai
+  model: starlight/DeepSeek-V4.1-Flash
+  api: openai-completions
+  api_key_env: OPENAI_API_KEY
+  base_url_env: OPENAI_BASE_URL
+  context_window: 131072
+  max_tokens: 16384
+  max_tokens_field: max_completion_tokens
+  thinking_level: low
+  model_type: 云端模型
+  vendor: 自定义
+  temperature: 0.7
+# model:
+#   provider: "openai"
+#   model: "deepseek-v4-flash"
+#   api: "openai-completions"
+#   api_key_env: "OPENAI_API_KEY"
+#   base_url_env: "OPENAI_BASE_URL"
+#   context_window: 131072
+#   max_tokens: 16384
+#   max_tokens_field: "max_completion_tokens"
+#   thinking_level: "low"
+
+pi:
+  executable: "pi"
+  session_name: "thnl"
+  # THNL agents receive all required task/history data in their prompts and
+  # must return structured text. General shell/file tools cause exploration
+  # loops and unbounded context growth, so disable them for every BO phase.
+  no_tools: true
+  idle_timeout_seconds: 1800
+  record_rpc_events: true
+  extensions:
+    - ../../integrations/pi/extensions/audit-tools.ts
+
+model_default:
+  provider: openai
+  model: Kimi-K2.6
+  api: openai-completions
+  api_key_env: THNL_DEFAULT_MODEL_API_KEY
+  base_url_env: THNL_DEFAULT_MODEL_BASE_URL
+  context_window: 131072
+  max_tokens: 16384
+  max_tokens_field: max_completion_tokens
+  thinking_level: low
+  model_type: 云端模型
+  vendor: BLSc
+  temperature: 0.7
