@@ -24,6 +24,8 @@ sciencersi_local*
 /.trae/
 /.screenshots/
 /.uploads/
+/_integration/
+/_baseline/
 /rea_decompiled/
 /verification/
 /release/
