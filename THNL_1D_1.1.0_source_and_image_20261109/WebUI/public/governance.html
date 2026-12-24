@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>治理面 · ScienceRSI</title>
+<style>
+  :root {
+    --bg: #0f1724; --panel: #16202f; --line: #263447; --text: #e6edf7;
+    --muted: #93a4bb; --accent: #2f7cf6; --ok: #2ecc71; --warn: #f5b041; --bad: #e74c3c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif; }
+  header { padding: 18px 26px; border-bottom: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; gap: 14px; background: #111b29; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .badge { margin-left: auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.ok { color: var(--ok); border-color: #245c3d; }
+  .badge.warn { color: var(--warn); border-color: #6b5324; }
+  .badge.bad { color: var(--bad); border-color: #6b2a25; }
+  .back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px; border: 1px solid var(--line); background: #1d2a3d; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .back:hover { border-color: var(--accent); background: #233247; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 26px 60px; display: grid; gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px 22px; color: var(--muted); font-size: 12px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+  input, select, textarea { width: 100%; background: #0d1622; border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px; color: var(--text); font: inherit; }
+  textarea { min-height: 120px; font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .hint { color: #6f8098; font-size: 11px; margin-top: 4px; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 7px; padding: 9px 18px; font: inherit; cursor: pointer; }
+  button.secondary { background: #233247; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .empty { color: var(--muted); font-size: 12px; }
+  .error { color: #ff9b91; white-space: pre-wrap; font-size: 12px; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .notice { margin-top: 10px; padding: 10px 12px; border: 1px dashed #3a4a61; border-radius: 8px; color: var(--muted); font-size: 12px; }
+  pre { margin: 0; padding: 12px; background: #0d1622; border: 1px solid var(--line); border-radius: 8px; font-size: 11.5px; max-height: 360px; overflow: auto; white-space: pre-wrap; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .pill.ok { color: var(--ok); border-color: #245c3d; }
+  .pill.bad { color: var(--bad); border-color: #6b2a25; }
+  tr.report { cursor: pointer; }
+  tr.report:hover td { background: #1b2739; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="backHome" class="back" type="button" title="返回一阶段工作台">← 返回一阶段</button>
+  <div>
+    <h1>治理面 · ScienceRSI</h1>
+    <div class="sub">槽位版本 · 补丁事务 · 守卫判定 · 候选报告 · 审计链与资源账本</div>
+  </div>
+  <span id="health" class="badge">检查中…</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>治理面状态</h2>
+    <div class="meta" id="statusMeta"><span class="empty">加载中…</span></div>
+    <div id="statusNotice" class="notice" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>判定规则与基线</h2>
+    <div class="meta" id="decisionMeta"><span class="empty">加载中…</span></div>
+    <div class="hint">接受 = 守卫全过 + 无任务回退 + 无指标回退 + 至少一项任务从失败转为通过；基线通过数须落在 [1, N-1]。</div>
+  </section>
+
+  <section class="card">
+    <h2>密封集 / 审计 / 账本</h2>
+    <div class="meta" id="evidenceMeta"><span class="empty">加载中…</span></div>
+  </section>
+
+  <section class="card">
+    <h2>候选报告</h2>
+    <div class="actions" style="margin-top:0">
+      <button id="refreshReports" class="secondary" type="button">刷新</button>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
+        <input id="autoRefresh" type="checkbox" style="width:auto" /> 5 秒自动刷新
+      </label>
+    </div>
+    <table style="margin-top:12px">
+      <thead><tr><th>事务</th><th>状态</th><th>接受</th><th>补丁</th><th>改进</th><th>守卫失败</th><th>时间</th></tr></thead>
+      <tbody id="reports"><tr><td colspan="7" class="empty">暂无记录</td></tr></tbody>
+    </table>
+    <div id="reportDetail" hidden style="margin-top:14px">
+      <h2 style="font-size:13px">报告详情</h2>
+      <pre id="reportJson"></pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>提案与事务</h2>
+    <div class="grid">
+      <label>管理员令牌（仅保存在本页内存）
+        <input id="token" type="password" placeholder="X-THNL-RSI-Token" autocomplete="off" />
+      </label>
+      <label>基础版本（留空使用当前活动版本）
+        <input id="baseVersion" placeholder="H-xxxxxxxxxxxx" />
+      </label>
+    </div>
+    <label style="margin-top:12px">补丁 JSON（手工提交时使用）
+      <textarea id="patchJson" placeholder='{"patch_id":"P-...","base_version":"H-...","failure_hypothesis":"...","operations":[...],"expected_impact":"...","risk":"none"}'></textarea>
+    </label>
+    <div class="actions">
+      <button id="propose" type="button">生成提案</button>
+      <button id="proposeSubmit" type="button">生成并提交提案</button>
+      <button id="submitPatch" class="secondary" type="button">提交补丁 JSON</button>
+      <button id="rollback" class="secondary" type="button">回滚到基础版本</button>
+    </div>
+    <div class="hint">写操作要求：治理开关开启、令牌已配置、平台空闲；基线全绿/全红时按 M2 返回 409。</div>
+    <div id="actionOutput" hidden style="margin-top:12px"><pre id="actionJson"></pre></div>
+  </section>
+
+  <section class="card">
+    <h2>槽位版本</h2>
+    <table>
+      <thead><tr><th>版本</th><th>父版本</th><th>补丁</th><th>树哈希</th><th>创建时间</th></tr></thead>
+      <tbody id="versions"><tr><td colspan="5" class="empty">暂无记录</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const DEFAULT_API_URL = 'http://127.0.0.1:8090';
+const apiBase = (localStorage.getItem('thnl-api-url') || DEFAULT_API_URL).replace(/\/$/, '');
+let latest = null;
+let timer = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function badge(el, text, kind) {
+  el.textContent = text;
+  el.className = 'badge' + (kind ? ' ' + kind : '');
+}
+
+async function getJson(path, init) {
+  const response = await fetch(apiBase + path, init);
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (error) { data = { detail: text }; }
+  if (!response.ok) {
+    const detail = data && (data.detail || data.error) ? (data.detail || data.error) : response.statusText;
+    const err = new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+function tokenHeaders() {
+  const token = $('token').value.trim();
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['X-THNL-RSI-Token'] = token;
+  return headers;
+}
+
+function showAction(payload) {
+  $('actionOutput').hidden = false;
+  $('actionJson').textContent = JSON.stringify(payload, null, 2);
+}
+
+function metaRow(label, value, kind) {
+  const cls = kind ? ` class="${kind}"` : '';
+  return `<span>${esc(label)} <b${cls}>${value}</b></span>`;
+}
+
+function renderStatus(status, governance) {
+  const meta = $('statusMeta');
+  const notice = $('statusNotice');
+  if (!status || status.enabled !== true) {
+    badge($('health'), '治理面未启用', 'warn');
+    meta.innerHTML = metaRow('开关', '<span class="warn">关闭</span>');
+    notice.hidden = false;
+    notice.textContent = '当前 Task API 未启用 harness 治理面（THNL_RSI_ENABLED=false），因此不产生任何槽位目录与写接口。' +
+      '启用需同时设置 THNL_RSI_ENABLED=true 与 THNL_RSI_ADMIN_TOKEN，并重启 Task API；启用后本页可查看版本、提案、报告与审计链。';
+    $('decisionMeta').innerHTML = '<span class="empty">治理面关闭时不提供判定数据</span>';
+    $('evidenceMeta').innerHTML = '<span class="empty">—</span>';
+    $('reports').innerHTML = '<tr><td colspan="7" class="empty">治理面关闭时无候选报告</td></tr>';
+    $('versions').innerHTML = '<tr><td colspan="5" class="empty">治理面关闭时无版本记录</td></tr>';
+    return;
+  }
+  notice.hidden = true;
+  badge($('health'), status.healthy ? '治理面正常' : '治理面异常', status.healthy ? 'ok' : 'bad');
+  const stage = status.stage || '-';
+  const sealed = status.sealed || {};
+  const audit = status.audit || {};
+  const ledger = status.ledger || {};
+  meta.innerHTML = [
+    metaRow('阶段', esc(stage)),
+    metaRow('健康', status.healthy ? '<span class="ok">正常</span>' : `<span class="bad">${esc(status.error || '异常')}</span>`),
+    metaRow('活动版本', esc(status.active_version || '-')),
+    metaRow('令牌', status.token_configured ? '已配置' : '<span class="warn">未配置（写接口 503）</span>'),
+    metaRow('平台', status.busy ? '<span class="warn">有任务运行（写接口 409）</span>' : '空闲'),
+    metaRow('报告数', esc((status.reports && status.reports.count) || 0)),
+  ].join('');
+  if (status.error) {
+    notice.hidden = false;
+    notice.textContent = '诊断：' + status.error;
+  }
+
+  const decision = status.decision || {};
+  const baseline = status.baseline || {};
+  $('decisionMeta').innerHTML = [
+    metaRow('基线通过', `${esc(baseline.passed_count ?? '-')} / ${esc(baseline.task_count ?? '-')}`),
+    metaRow('可判别', baseline.discriminating ? '<span class="ok">是</span>' : '<span class="warn">否</span>'),
+    metaRow('指标容差', esc(decision.metric_tolerance ?? 0)),
+    metaRow('守卫数', esc((decision.declared_guards || []).length)),
+  ].join('') + (baseline.reason ? `<div class="hint">${esc(baseline.reason)}</div>` : '');
+
+  $('evidenceMeta').innerHTML = [
+    metaRow('密封集', esc(sealed.version || '-')),
+    metaRow('摘要', `<code>${esc((sealed.digest || '').slice(0, 16))}…</code>`),
+    metaRow('作业数', esc(sealed.case_count ?? '-')),
+    metaRow('排除', esc(sealed.excluded_count ?? '-')),
+    metaRow('审计链', audit.valid ? '<span class="ok">有效</span>' : '<span class="bad">断裂</span>'),
+    metaRow('审计事件', esc(audit.event_count ?? '-')),
+    metaRow('账本事件', esc(ledger.event_count ?? '-')),
+  ].join('');
+
+  const versions = governance && governance.versions ? governance.versions : [];
+  $('versions').innerHTML = versions.length ? versions.map((item) => `<tr>
+      <td><code>${esc(item.version_id)}</code></td>
+      <td>${esc(item.parent_version_id || '-')}</td>
+      <td>${esc(item.patch_id || '-')}</td>
+      <td><code>${esc((item.config_hash || '').slice(0, 16))}…</code></td>
+      <td>${esc(item.created_at || '-')}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="empty">暂无记录</td></tr>';
+}
+
+async function load() {
+  try {
+    const health = await getJson('/api/v1/health');
+    badge($('health'), health.status === 'ok' ? 'API 正常' : 'API 异常', health.status === 'ok' ? 'ok' : 'bad');
+    const governance = await getJson('/api/v1/governance');
+    latest = governance;
+    renderStatus(governance.harness, governance);
+    if (governance.harness && governance.harness.enabled) {
+      $('baseVersion').placeholder = governance.harness.active_version || 'H-xxxxxxxxxxxx';
+      await loadReports();
+    }
+  } catch (error) {
+    badge($('health'), 'API 不可达', 'bad');
+    $('statusMeta').innerHTML = `<span class="error">${esc(error.message)}</span>`;
+  }
+}
+
+async function loadReports() {
+  try {
+    const data = await getJson('/api/v1/governance/harness/reports?limit=50');
+    const rows = data.reports || [];
+    $('reports').innerHTML = rows.length ? rows.map((item) => `<tr class="report" data-id="${esc(item.transaction_id)}">
+        <td><code>${esc(item.transaction_id)}</code></td>
+        <td>${esc(item.status)}</td>
+        <td>${item.accepted ? '<span class="ok">是</span>' : '<span class="warn">否</span>'}</td>
+        <td>${esc(item.patch_id || '-')}</td>
+        <td>${esc((item.improvements || []).join(', ') || '-')}</td>
+        <td>${esc((item.guards_failed || []).join(', ') || '-')}</td>
+        <td>${esc(item.recorded_at || '-')}</td>
+      </tr>`).join('') : '<tr><td colspan="7" class="empty">暂无候选报告</td></tr>';
+    document.querySelectorAll('tr.report').forEach((row) => row.addEventListener('click', () => openReport(row.dataset.id)));
+  } catch (error) {
+    $('reports').innerHTML = `<tr><td colspan="7" class="error">${esc(error.message)}</td></tr>`;
+  }
+}
+
+async function openReport(transactionId) {
+  try {
+    const data = await getJson(`/api/v1/governance/harness/reports/${encodeURIComponent(transactionId)}`);
+    $('reportDetail').hidden = false;
+    $('reportJson').textContent = JSON.stringify(data, null, 2);
+  } catch (error) {
+    $('reportDetail').hidden = false;
+    $('reportJson').textContent = '读取失败：' + error.message;
+  }
+}
+
+async function post(path, body) {
+  return getJson(path, { method: 'POST', headers: tokenHeaders(), body: JSON.stringify(body) });
+}
+
+async function propose(submit) {
+  try {
+    const body = { submit: Boolean(submit) };
+    const baseVersion = $('baseVersion').value.trim();
+    if (baseVersion) body.base_version = baseVersion;
+    showAction(await post('/api/v1/governance/harness/proposals', body));
+    await load();
+  } catch (error) {
+    showAction({ error: error.message, status: error.status || null });
+  }
+}
+
+async function submitPatch() {
+  try {
+    const raw = $('patchJson').value.trim();
+    if (!raw) throw new Error('请先粘贴补丁 JSON');
+    showAction(await post('/api/v1/governance/harness/patches', JSON.parse(raw)));
+    await load();
+  } catch (error) {
+    showAction({ error: error.message, status: error.status || null });
+  }
+}
+
+async function rollback() {
+  try {
+    const versionId = $('baseVersion').value.trim();
+    if (!versionId) throw new Error('请填写要回滚到的版本号');
+    showAction(await post('/api/v1/governance/harness/rollback', { version_id: versionId }));
+    await load();
+  } catch (error) {
+    showAction({ error: error.message, status: error.status || null });
+  }
+}
+
+$('backHome').addEventListener('click', () => { window.location.href = '/'; });
+$('refreshReports').addEventListener('click', loadReports);
+$('propose').addEventListener('click', () => propose(false));
+$('proposeSubmit').addEventListener('click', () => propose(true));
+$('submitPatch').addEventListener('click', submitPatch);
+$('rollback').addEventListener('click', rollback);
+$('autoRefresh').addEventListener('change', (event) => {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (event.target.checked) timer = setInterval(() => { load().catch(() => {}); }, 5000);
+});
+
+load();
+</script>
+</body>
+</html>

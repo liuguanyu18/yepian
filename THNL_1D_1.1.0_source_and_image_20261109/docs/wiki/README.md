@@ -18,8 +18,9 @@
 
 > 快照日期：2026-12-24。仅记录已验证事实，未验证的内容标注为"未验证"。
 
-- 交付版本：`1.1.0-independent`，镜像 `thnl:1.5-p0`，Evaluator 输入契约 `1d_design_input v1`（SHA-256 `560720d8…4d4b79`）。
-- 运行组件与端口：WebUI `3000`、Windows Evaluator `8080`、Phase2 分析服务 `8081`、Task API `8090`。
+- 交付版本：`1.1.0-independent`，镜像 `thnl:1.5-p1`（2026-12-24 切换，归档 `THNL/image/thnl_bo_1.5_p1_harness.tar`，sha256 `4ED015…4612`），Evaluator 输入契约 `1d_design_input v1`（SHA-256 `560720d8…4d4b79`）。
+- 运行组件与端口：WebUI `3000`、Windows Evaluator `8080`、Phase2 分析服务 `8081`、Task API `8090`（生产以 `thnl_api311` 启动，`THNL_IMAGE=thnl:1.5-p1`、`THNL_RSI_ENABLED=false`）。
+- WebUI 页面：`/index.html` 一阶段工作台、`/phase2.html` 二阶段控制台、`/governance.html` 治理面（侧边栏入口位于“二阶段分析”下方）。治理面已按关闭态实测（显示“治理面未启用”），开启态字段口径用隔离实例 `:8097`（临时 Harness 根，已退出）核对。
 - 一维优化：服务健康；模型已于 2026-12-24 切换至 `starlight/DeepSeek-V4.1-Flash`（端点 `https://deepseek.nscc-gz.cn/v1`、密钥尾号 `_5mg`），对话路由验证通过（`/api/v1/assistant/respond` 返回 `mode=general`）；一维建任务的完整 BO 流程本轮未重跑，状态为未验证。
 - 二阶段对话指令：**已验证通过**。对话框输入“开启二阶段”自动取最近 `completed` 任务的推荐点并以 `reference` 模式跑完 20 步（作业 `20261208_174059_36e3c4`，20/20 步、42 图、热求解 22 轮收敛）。
 - 工具结果展示：**已验证通过**。一维任务卡支持“展开完整结果”；二阶段内联 `phase2` 卡片以 500 ms 轮询作业并按 9 个工具聚合展示，主链进度按 8 个主链工具统计，MAP 独立显示。每个工具包含结果摘要、嵌入与资产状态、完成时间、累计耗时和可展开合并输出，热分析摘要与报告 iframe 保留。浏览器验证作业 `20261210_131142_3697f9`：OneDesign 展开正常、STAN5 聚合 7 项记录、MAP 显示叶型库未配置，报告返回 200，控制台无错误。
@@ -30,7 +31,7 @@
 - MAP 计算：**未启用、未验证**。`POST /api/v1/map-analyses` 已就绪，但 v1/v2 叶型库未交付，`map_library_configured=false`；未配置 `PHASE2_MAP_DATA_ROOTS` 时接口返回 400。20 步主链不受影响，`map_run` 不进入主链。
 - Phase2 服务最初作为本仓库的本地扩展引入；自 2026-12-21 起，`VERSION.md`、`DELIVERY.md`、`交付给工程师说明.md`、`ENGINEER_HANDOFF.md`、`docs/工程师接入README.md` 已补充登记 Phase2，release 部署包同步包含 `Phase2/` 目录。`deploy/` 脚本仍未覆盖 Phase2 的依赖安装与 :8081 隧道，需按部署手册 Phase2 章节手动启动。
 - 二阶段报告导出：**HTML / PDF 均按 9 个工具分组**（2026-12-14 验证，作业 `20261210_131142_3697f9`）。42 张图唯一归属（OneDesign 3、BladeShape 5、ChainIO 0、S2 2、S1 13、STAN5 6、CoolingThermal 13、PlotResults 0、MAP 0），无跨工具重复；HTML 为自包含单文件（图片 base64 内联）；PDF 由 Task API `POST /api/v1/phase2/pdf-export` 用本机 headless Edge 渲染后**一键直接下载**（2026-12-14 验证，两次导出均无弹窗、无控制台错误），后端不可用时前端自动回退打印预览弹窗；两种格式共用同一构建函数，模块顺序一致。
-- ScienceRSI 集成：**阶段2（守卫感知判定 + 提案闭环）代码已落地、开关默认关闭**。`vendor/` 仍为上游零修改副本（31 文件，`modified=false`），上游 DR-01~08 在 Python 3.11 下 8/8 通过；`app/harness/` 在阶段1 基础上新增 `decision.py`（M1 动态守卫 / M2 基线可判别 / M3 判定权外移）、`proposal.py`（规则模板提案，生成即三重校验）、`report.py`（每候选可复现报告）；分层密封集 `sealed/replay_stage2_20261224/` 基线 7/8，L3 目标 `TARGET-KNOWLEDGE-GAP` 使严格改进可测。本轮 86 例全量测试通过；隔离端口 8091 冒烟得到 `ACCEPTED`（改进项 `TARGET-KNOWLEDGE-GAP`，报告 `accepted=true`），接受后基线 8/8、后续事务按 M2 返回 409（预期终态）。镜像 `thnl:1.5-p1` 已构建并完成逐字节、7 文件指纹、K4 与 17 例镜像内回归验证（**未切换**，生产仍为 p0）；Pi 0.80.10 包内无 `PreModelRequest` 等价事件，上下文注入项按方案放弃。**未实施**：`THNL_IMAGE` 切换与 Harness 目录挂载、WebUI 治理面板、真实 BO 重放。
+- ScienceRSI 集成：**阶段2（守卫感知判定 + 提案闭环）已上线，治理开关默认关闭**。`vendor/` 仍为上游零修改副本（31 文件，`modified=false`），上游 DR-01~08 在 Python 3.11 下 8/8 通过；`app/harness/` 含 `decision.py`（M1 动态守卫 / M2 基线可判别 / M3 判定权外移）、`proposal.py`（规则模板提案，生成即三重校验）、`report.py`（每候选可复现报告）；分层密封集 `sealed/replay_stage2_20261224/` 基线 7/8，L3 目标 `TARGET-KNOWLEDGE-GAP` 使严格改进可测。仓库侧 88 例、p1 镜像内 17 例回归全通过；隔离端口 8091 冒烟得到 `ACCEPTED`，接受后基线 8/8、后续事务按 M2 返回 409（预期终态）。镜像 `thnl:1.5-p1` **已切换为生产镜像**，验证：`/api/v1/health` 的 `image.tags` 含 p1、`/governance` 无 `harness` 且 facets 仍为 5 项、历史任务可读、真实一维任务 `20261224_130413_thnl` 在 p1 下运行且初始化批 8/8 可行。**未实施**：`/app/harness` 目录挂载（`docker_runner` 未改，当前用镜像内置默认提示词）、真实 BO 全流程重放验收、治理面开启态生产演练。
 
 ## 维护规则
 

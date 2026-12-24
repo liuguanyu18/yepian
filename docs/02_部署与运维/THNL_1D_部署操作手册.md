@@ -1,7 +1,7 @@
 # THNL 1D 平台部署操作手册
 
 > 适用交付包：`THNL_1D_1.1.0_source_and_image_20261109`
-> 平台版本：`1.1.0-independent` ｜ Docker 镜像：`thnl:1.5-p0` ｜ 输入契约：`1d_design_input v1`
+> 平台版本：`1.1.0-independent` ｜ Docker 镜像：`thnl:1.5-p1`（2026-12-24 切换） ｜ 输入契约：`1d_design_input v1`
 > 契约 SHA-256：`560720d8034b3ea25bd2e4308e89d5e824bde6c8830cddfb3e796675644d4b79`
 > 本手册面向部署/运维工程师，覆盖环境准备、配置修改、服务启动、验收测试与日常运维。所有命令均与交付包内 `deploy/` 脚本实际行为一致。
 
@@ -135,7 +135,7 @@ Copy-Item .\deploy\config\deployment.example.env .\deploy\config\deployment.env
 | `DOCKER_FORWARD_PORT` | `18081` | Docker 网桥转发入口 | Linux |
 | `DOCKER_GATEWAY` | `auto` | auto 自动读 bridge 网关；自定义网关才填具体地址 | Linux |
 | `THNL_API_PORT` | `8090` | Task API 端口（仅回环） | Linux |
-| `THNL_IMAGE` | `thnl:1.5-p0` | 必须与镜像包内标签一致 | Linux |
+| `THNL_IMAGE` | `thnl:1.5-p1` | 必须与镜像包内标签一致；回滚时改回 `thnl:1.5-p0` | Linux |
 | `THNL_EVALUATOR_CONTRACT_FORMAT` | `1d_design_input` | 契约格式 | Linux |
 | `THNL_EVALUATOR_CONTRACT_VERSION` | `1` | 契约版本 | Linux |
 | `THNL_EVALUATOR_CONTRACT_SHA256` | `560720d8...4d4b79` | 契约指纹 | Linux |
@@ -253,13 +253,15 @@ conda create -n thnl_evaluator python=3.10 -y; conda activate thnl_evaluator
 cd Windows_Evaluator\service; pip install -r requirements.txt
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
 
-# ③ Linux_Task_API
-conda create -n thnl_api python=3.10 -y; conda activate thnl_api
+# ③ Linux_Task_API（阶段2 起必须 Python ≥ 3.11：控制面用 enum.StrEnum）
+conda create -n thnl_api311 python=3.11 -y; conda activate thnl_api311
 cd Linux_Task_API; pip install -r requirements.txt
 Copy-Item .env.example .env   # 按需改 THNL_EVALUATOR_HEALTH_URL 等
 python -m uvicorn app.main:app --env-file .env --host 0.0.0.0 --port 8090 --workers 1
+# Windows 本地生产：用 start_api_p1.ps1（THNL_IMAGE=thnl:1.5-p1、THNL_RSI_ENABLED=false），
+# 通过 WMI 脱离进程拉起，日志写 logs\api.p1.log（详见 5.4 与 wiki 05）
 
-# ④ WebUI
+# ④ WebUI（生产静态托管 dist：index.html、phase2.html、governance.html）
 cd WebUI; npm install; npm run dev   # http://127.0.0.1:3000
 ```
 同机 Docker Desktop 场景把 `config.yaml` 的 `windows_base_url` 设为 `http://host.docker.internal:8080`。
@@ -321,7 +323,7 @@ $env:PHASE2_MAP_DATA_ROOTS = "<叶型库上级目录>"   # 库根须含 library_
 ./deploy/linux/verify.sh ./deploy/config/deployment.env
 ```
 `verify.sh` 依次检查并任一失败即退出：
-1. `docker image inspect thnl:1.5-p0`；
+1. `docker image inspect thnl:1.5-p1`；
 2. `curl http://127.0.0.1:18080/health`（Linux 回环隧道）；
 3. `docker run --rm curlimages/curl:latest http://<网关>:18081/health`（容器经 socat 访问 Evaluator）；
 4. `curl http://127.0.0.1:8090/api/v1/health` 且 JSON `status=="ok"`；
@@ -452,11 +454,16 @@ sudo ./deploy/linux/start.sh ./deploy/config/deployment.env
 7. 提案：`POST /api/v1/governance/harness/proposals`，`{"submit": true}` 直接走事务；提案库缺内容时 400。
 8. 报告：每个已暂存候选落 `data/_harness/reports/<transaction_id>.json`；
    `GET /api/v1/governance/harness/reports[/{transaction_id}]` 读取，含复现用请求体与 k=3 说明。
-9. 镜像 p1：`thnl:1.5-p1` 为“提示词/截断常数外置 + K4 修复”的候选镜像（逐字节、7 文件指纹与 K4 已验证），
-   生产当前仍为 `thnl:1.5-p0`。切换需 `docker save` 归档、`THNL_IMAGE=thnl:1.5-p1`、
-   把 `THNL_HARNESS_ROOT\active`（含 `prompts/`）只读挂载到 `/app/harness`、整套重启；
+9. 镜像：生产已于 2026-12-24 切换为 `thnl:1.5-p1`（提示词/截断常数外置 + K4 修复），
+   归档 `THNL/image/thnl_bo_1.5_p1_harness.tar`（235.83 MB，sha256 `4ED015…4612`）。
+   本地 Task API 用 `thnl_api311` + `start_api_p1.ps1`（WMI 脱离进程，日志 `Linux_Task_API/logs/api.p1.log`）。
+   如需外置提示词，再把 `THNL_HARNESS_ROOT\active`（含 `prompts/`）只读挂载到 `/app/harness` 并整套重启；
+   本机 `docker_runner` 尚未实现该挂载，当前 p1 使用镜像内置默认提示词，渲染与 p0 一致。
    步骤与回滚见 [wiki 05-运维与排障](../THNL_1D_1.1.0_source_and_image_20261109/docs/wiki/05-运维与排障.md)
    的「2B 切换与回滚」。
+10. 治理面可视化：WebUI 侧边栏“治理面”（位于“二阶段分析”下方）→ `http://127.0.0.1:3000/governance.html`；
+    只读展示开关、阶段、基线可判别性、密封集、审计链、账本与候选报告；写操作需在页面填入管理员令牌
+    （仅存页面内存）。开关关闭时显示“治理面未启用”，属预期。
 
 ---
 

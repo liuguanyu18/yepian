@@ -2457,6 +2457,8 @@ export default function App() {
 
         <button className="knowledge-nav phase2-nav" type="button" onClick={() => { window.location.href = '/phase2.html'; }}><span className="task-icon"><IconThunderbolt /></span><span><strong>二阶段分析</strong><small>高保真链式校核与报告</small></span></button>
 
+        <button className="knowledge-nav governance-nav" type="button" onClick={() => { window.location.href = '/governance.html'; }}><span className="task-icon"><IconSettings /></span><span><strong>治理面</strong><small>槽位版本、补丁与审计</small></span></button>
+
         <button className={`knowledge-nav ${knowledgeOpen ? 'active' : ''}`} type="button" onClick={() => { setKnowledgeOpen(true); setArtifactOpen(false); setSidebarOpen(false); }}><span className="task-icon"><IconFolder /></span><span><strong>知识库</strong><small>文档、索引与检索测试</small></span></button>
 
         <div className="search-box"><IconSearch /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索会话" /></div>

@@ -80,6 +80,8 @@ button { color: inherit; }
 .knowledge-nav small { margin-top: 2px; color: #8993a6; font-size: 8px; }
 .sidebar-collapsed .knowledge-nav { justify-content: center; width: 40px; margin: 0 auto 10px; padding: 4px; }
 .sidebar-collapsed .knowledge-nav > span:last-child { display: none; }
+.governance-nav { border-color: #d9e0ee; }
+.governance-nav .task-icon { color: #4c6ea8; }
 .search-box { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 14px 10px; padding: 0 11px; color: #8790a3; background: rgba(255, 255, 255, .75); border: 1px solid #e2e7f0; border-radius: 9px; }
 .search-box input { width: 100%; border: 0; outline: 0; color: #34405a; background: transparent; font-size: 13px; }
 .sidebar-section-title { display: flex; justify-content: space-between; padding: 10px 18px 7px; color: #8790a3; font-size: 11px; font-weight: 600; text-transform: uppercase; }
