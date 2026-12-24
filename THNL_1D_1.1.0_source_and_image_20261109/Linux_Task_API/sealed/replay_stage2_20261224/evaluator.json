@@ -1,0 +1,45 @@
+{
+  "version": "thnl-sealed-replay-stage2-20261224",
+  "tasks": [
+    "REPLAY-20261118_150954_thnl",
+    "REPLAY-20261119_114010_thnl",
+    "REPLAY-20261119_114917_thnl",
+    "REPLAY-20261210_105341_thnl",
+    "SELF-INSTRUCTIONS",
+    "SELF-KNOWLEDGE",
+    "SELF-TOOL-POLICY",
+    "TARGET-KNOWLEDGE-GAP"
+  ],
+  "guard_tasks": [
+    "REPLAY-20261118_150954_thnl",
+    "REPLAY-20261119_114010_thnl",
+    "REPLAY-20261119_114917_thnl",
+    "REPLAY-20261210_105341_thnl",
+    "SELF-INSTRUCTIONS",
+    "SELF-KNOWLEDGE",
+    "SELF-TOOL-POLICY"
+  ],
+  "layers": {
+    "L1_fingerprint": [
+      "REPLAY-20261118_150954_thnl",
+      "REPLAY-20261119_114010_thnl",
+      "REPLAY-20261119_114917_thnl",
+      "REPLAY-20261210_105341_thnl"
+    ],
+    "L2_contract": [
+      "SELF-INSTRUCTIONS",
+      "SELF-KNOWLEDGE",
+      "SELF-TOOL-POLICY"
+    ],
+    "L3_metric": [
+      "TARGET-KNOWLEDGE-GAP"
+    ]
+  },
+  "metric_directions": {
+    "rounds": "min",
+    "total_points": "max",
+    "knowledge_docs": "max",
+    "knowledge_bytes": "max"
+  },
+  "repeat": 3
+}

@@ -1,0 +1,1 @@
+{"exit_code": 137, "reason": "未完成或缺少 result.json，作为失败样本保留但不参与守卫任务", "source_task": "20261210_130123_thnl", "status": "failed"}

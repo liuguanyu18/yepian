@@ -1,18 +1,23 @@
 @echo off
 setlocal EnableExtensions
 
-set "ROOT=D:\apps\Ò¶Æ¬ÏîÄ¿\THNL_1D_1.1.0_source_and_image_20261109"
+set "ROOT=D:\apps\å¶ç‰‡é¡¹ç›®\THNL_1D_1.1.0_source_and_image_20261109"
 set "PY_EVAL=D:\apps\miniforge3\envs\thnl_eval\python.exe"
-set "PY_API=D:\apps\miniforge3\envs\thnl_api\python.exe"
+set "PY_API=D:\apps\miniforge3\envs\thnl_api311\python.exe"
 set "PY_WEB=D:\apps\miniforge3\python.exe"
 
+rem ---------- é˜¶æ®µ2b ä¸Šçº¿å‚æ•° ----------
+rem harness æ²»ç†é¢é»˜è®¤å…³é—­ï¼›é•œåƒåˆ‡æ¢ä¸º p1ï¼ˆæç¤ºè¯å¤–ç½® + K4 ä¿®å¤ï¼‰
+set "THNL_IMAGE=thnl:1.5-p1"
+set "THNL_RSI_ENABLED=false"
+
 echo ============================================================
-echo    THNL 1D  ±¾µØ·şÎñÆô¶¯
+echo    THNL 1D  æœ¬åœ°æœåŠ¡å¯åŠ¨
 echo    Evaluator :8080   ^|  Task API :8090   ^|  WebUI :3000
 echo ============================================================
 echo.
 
-rem ---------------- Ç°ÖÃÎÄ¼ş¼ì²é ----------------
+rem ---------------- å‰ç½®æ–‡ä»¶æ£€æŸ¥ ----------------
 for %%F in (
   "%PY_EVAL%"
   "%PY_API%"
@@ -22,15 +27,15 @@ for %%F in (
   "%ROOT%\WebUI\dist\index.html"
 ) do (
   if not exist %%F (
-    echo [ERROR] È±ÉÙÎÄ¼ş: %%F
-    echo         ÇëÈ·ÈÏ½âÑ¹Â·¾¶Óë Conda »·¾³Ãû³ÆÎ´±»¸Ä¶¯
+    echo [ERROR] ç¼ºå°‘æ–‡ä»¶: %%F
+    echo         è¯·ç¡®è®¤è§£å‹è·¯å¾„ä¸ Conda ç¯å¢ƒåç§°æœªè¢«æ”¹åŠ¨
     goto :fail
   )
 )
-echo [OK] Â·¾¶×Ô¼ìÍ¨¹ı
+echo [OK] è·¯å¾„è‡ªæ£€é€šè¿‡
 echo.
 
-rem ---------------- ¶Ë¿ÚÕ¼ÓÃ¼ì²é ----------------
+rem ---------------- ç«¯å£å ç”¨æ£€æŸ¥ ----------------
 set "EVAL_RUN="
 set "API_RUN="
 set "WEB_RUN="
@@ -38,47 +43,47 @@ netstat -ano | findstr ":8080" | findstr "LISTENING" >nul && set "EVAL_RUN=1"
 netstat -ano | findstr ":8090" | findstr "LISTENING" >nul && set "API_RUN=1"
 netstat -ano | findstr ":3000" | findstr "LISTENING" >nul && set "WEB_RUN=1"
 
-rem ---------------- Æô¶¯ Evaluator ----------------
+rem ---------------- å¯åŠ¨ Evaluator ----------------
 if defined EVAL_RUN (
-  echo [SKIP ] 8080 ¶Ë¿ÚÒÑ¼àÌı£¬Evaluator ·şÎñÒÑÔÚÔËĞĞ
+  echo [SKIP ] 8080 ç«¯å£å·²ç›‘å¬ï¼ŒEvaluator æœåŠ¡å·²åœ¨è¿è¡Œ
 ) else (
   echo [START] Evaluator  ^-^>  http://127.0.0.1:8080
   start "THNL Evaluator 8080" /D "%ROOT%\Windows_Evaluator\service" powershell -NoExit -NoProfile -Command "& '%PY_EVAL%' -m uvicorn app.main:app --host 0.0.0.0 --port 8080"
 )
 
-rem ---------------- Æô¶¯ Task API ----------------
+rem ---------------- å¯åŠ¨ Task API ----------------
 if defined API_RUN (
-  echo [SKIP ] 8090 ¶Ë¿ÚÒÑ¼àÌı£¬Task API ·şÎñÒÑÔÚÔËĞĞ
+  echo [SKIP ] 8090 ç«¯å£å·²ç›‘å¬ï¼ŒTask API æœåŠ¡å·²åœ¨è¿è¡Œ
 ) else (
   echo [START] Task API   ^-^>  http://127.0.0.1:8090/docs
   start "THNL Task API 8090" /D "%ROOT%\Linux_Task_API" powershell -NoExit -NoProfile -Command "& '%PY_API%' -m uvicorn app.main:app --host 0.0.0.0 --port 8090"
 )
 
-rem ---------------- Æô¶¯ WebUI ----------------
+rem ---------------- å¯åŠ¨ WebUI ----------------
 if defined WEB_RUN (
-  echo [SKIP ] 3000 ¶Ë¿ÚÒÑ¼àÌı£¬WebUI ·şÎñÒÑÔÚÔËĞĞ
+  echo [SKIP ] 3000 ç«¯å£å·²ç›‘å¬ï¼ŒWebUI æœåŠ¡å·²åœ¨è¿è¡Œ
 ) else (
   echo [START] WebUI      ^-^>  http://127.0.0.1:3000
   start "THNL WebUI 3000" /D "%ROOT%\WebUI\dist" powershell -NoExit -NoProfile -Command "& '%PY_WEB%' -m http.server 3000"
 )
 
 echo.
-echo µÈ´ı·şÎñÆô¶¯£¨×î¶à 20 Ãë£©...
-powershell -NoProfile -Command "for($i=0;$i -lt 40;$i++){ Start-Sleep -Milliseconds 500; try{$e=(Invoke-RestMethod 'http://127.0.0.1:8080/health' -TimeoutSec 2).status}catch{$e=''}; try{$a=(Invoke-RestMethod 'http://127.0.0.1:8090/api/v1/health' -TimeoutSec 2).status}catch{$a=''}; try{$w=(Invoke-WebRequest 'http://127.0.0.1:3000/index.html' -UseBasicParsing -TimeoutSec 2).StatusCode}catch{$w=0}; if($e -eq 'ok' -and $a -and $w -eq 200){ Write-Host '  [OK] ·şÎñÈ«²¿¾ÍĞ÷'; exit 0 } }; Write-Host '  [WARN] ÓĞ·şÎñÎ´¾ÍĞ÷£¬Çë²é¿´¶ÔÓ¦´°¿ÚµÄÈÕÖ¾'; exit 1"
+echo ç­‰å¾…æœåŠ¡å¯åŠ¨ï¼ˆæœ€å¤š 20 ç§’ï¼‰...
+powershell -NoProfile -Command "for($i=0;$i -lt 40;$i++){ Start-Sleep -Milliseconds 500; try{$e=(Invoke-RestMethod 'http://127.0.0.1:8080/health' -TimeoutSec 2).status}catch{$e=''}; try{$a=(Invoke-RestMethod 'http://127.0.0.1:8090/api/v1/health' -TimeoutSec 2).status}catch{$a=''}; try{$w=(Invoke-WebRequest 'http://127.0.0.1:3000/index.html' -UseBasicParsing -TimeoutSec 2).StatusCode}catch{$w=0}; if($e -eq 'ok' -and $a -and $w -eq 200){ Write-Host '  [OK] æœåŠ¡å…¨éƒ¨å°±ç»ª'; exit 0 } }; Write-Host '  [WARN] æœ‰æœåŠ¡æœªå°±ç»ªï¼Œè¯·æŸ¥çœ‹å¯¹åº”çª—å£çš„æ—¥å¿—'; exit 1"
 
 echo.
 echo ============================================================
-echo   ·ÃÎÊµØÖ·£º
+echo   è®¿é—®åœ°å€ï¼š
 echo     WebUI      http://127.0.0.1:3000
-echo     API ÎÄµµ   http://127.0.0.1:8090/docs
+echo     API æ–‡æ¡£   http://127.0.0.1:8090/docs
 echo     Evaluator  http://127.0.0.1:8080/health
 echo.
-echo   ¹Ø±Õ·şÎñÖ±½Ó¹Ø±Õ¶ÔÓ¦ÃüÁîĞĞ´°¿Ú¼´¿É
+echo   å…³é—­æœåŠ¡ç›´æ¥å…³é—­å¯¹åº”å‘½ä»¤è¡Œçª—å£å³å¯
 echo ============================================================
 echo.
 
 start "" http://127.0.0.1:3000
-echo ÒÑ³¢ÊÔ´ò¿ªä¯ÀÀÆ÷·ÃÎÊ WebUI¡£
+echo å·²å°è¯•æ‰“å¼€æµè§ˆå™¨è®¿é—® WebUIã€‚
 pause
 exit /b 0
 
@@ -86,7 +91,7 @@ exit /b 0
 echo.
 pause
 exit /b 1
-??????????????????§Õ???
+??????????????????Ğ´???
 echo ============================================================
 echo.
 

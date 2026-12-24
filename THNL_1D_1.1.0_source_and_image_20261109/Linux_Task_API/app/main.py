@@ -47,6 +47,13 @@ from .model_settings import (
 )
 from .assistant import AssistantGateway
 from .chat_store import ChatStore
+from .harness.decision import HarnessBaselineNotDiscriminating
+from .harness.service import (
+    HarnessBusy,
+    HarnessDisabled,
+    HarnessMisconfigured,
+    HarnessService,
+)
 from .knowledge import KnowledgeGateway
 from .skills import SKILLS
 from .task_store import TaskStore
@@ -66,6 +73,20 @@ chat_store = ChatStore(settings.data_root)
 
 GOVERNANCE_DIR = settings.data_root / "_governance"
 GOVERNANCE_LEDGER = governance.VersionLedger(GOVERNANCE_DIR / "versions.jsonl")
+
+
+def _record_harness_transaction(event: dict[str, Any]) -> None:
+    """把 harness 事务追加到 P0 版本账本（只追加，不改历史行）。"""
+
+    GOVERNANCE_LEDGER.append("harness_transaction", event)
+
+
+# harness 治理面：开关关闭时不会创建任何目录，也不会改变既有接口输出。
+harness_service = HarnessService(
+    settings,
+    busy_probe=lambda: any(meta.get("status") == "running" for meta in store.list()),
+    on_transaction=_record_harness_transaction,
+)
 
 
 def _optional_path(env_name: str) -> Path | None:
@@ -123,6 +144,18 @@ def _require_knowledge_admin(x_knowledge_admin_token: str | None = Header(defaul
         raise HTTPException(status_code=403, detail="knowledge administration token is invalid")
 
 
+def _require_rsi_admin(x_thnl_rsi_token: str | None = Header(default=None)) -> None:
+    """harness 写接口鉴权：关闭时 404，未配置令牌时 503（fail-closed），令牌不符 403。"""
+
+    if not settings.thnl_rsi_enabled:
+        raise HTTPException(status_code=404, detail="harness governance is disabled")
+    expected = settings.thnl_rsi_admin_token
+    if not expected:
+        raise HTTPException(status_code=503, detail="THNL_RSI_ADMIN_TOKEN is not configured")
+    if not x_thnl_rsi_token or not secrets.compare_digest(x_thnl_rsi_token, expected):
+        raise HTTPException(status_code=403, detail="harness administration token is invalid")
+
+
 def _project_name() -> str:
     if settings.thnl_config_file.is_file():
         try:
@@ -151,7 +184,18 @@ def _release_fingerprint() -> dict[str, Any]:
         model_config_sha256=model_config_sha,
         evaluator_binary_sha256=settings.evaluator_exe_sha256,
         runtime_policy={"max_concurrent_tasks": 1},
+        # 仅开关开启时加入 harness facet；关闭时指纹与接入前逐字节一致。
+        harness=harness_service.fingerprint() if settings.thnl_rsi_enabled else None,
     )
+
+
+def _safe_release_fingerprint() -> dict[str, Any]:
+    """只读治理面用的指纹：harness 未就绪时返回错误而不是抛出。"""
+
+    try:
+        return _release_fingerprint()
+    except Exception as error:
+        return {"error": str(error)}
 
 
 tool_executor = ToolExecutor(
@@ -327,12 +371,102 @@ def governance_status() -> dict[str, Any]:
         expected_sha256=settings.evaluator_contract_sha256,
         expected_exe_sha256=settings.evaluator_exe_sha256,
     )
-    return {
-        "release": _release_fingerprint(),
+    payload: dict[str, Any] = {
+        # 开关开启但 harness 未就绪时仍要能读取诊断，避免 /governance 整体 500。
+        "release": _safe_release_fingerprint(),
         "read_only_targets": GOVERNANCE_POLICY.describe(),
         "ledger": GOVERNANCE_LEDGER.verify(),
         "evaluator": evaluator,
     }
+    # 关闭时不追加任何字段，保证与接入前的响应逐字节一致。
+    if settings.thnl_rsi_enabled:
+        payload["harness"] = harness_service.status()
+    return payload
+
+
+@app.post("/api/v1/governance/harness/patches")
+def harness_submit_patch(
+    payload: dict[str, Any],
+    _: None = Depends(_require_rsi_admin),
+) -> dict[str, Any]:
+    """提交 harness 候选补丁：快照 → 暂存 → 激活 → 重放评估 → 接受或回滚。"""
+
+    try:
+        return harness_service.submit_patch(payload)
+    except HarnessBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HarnessMisconfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except HarnessBaselineNotDiscriminating as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/governance/harness/rollback")
+def harness_rollback(
+    payload: dict[str, Any],
+    _: None = Depends(_require_rsi_admin),
+) -> dict[str, Any]:
+    """回滚到历史版本；版本号或快照缺失时返回 400。"""
+
+    try:
+        return harness_service.rollback(str(payload.get("version_id") or ""))
+    except HarnessBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HarnessMisconfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/governance/harness/proposals")
+def harness_propose(
+    payload: dict[str, Any],
+    _: None = Depends(_require_rsi_admin),
+) -> dict[str, Any]:
+    """规则模板生成提案；``submit=true`` 时立即走同一事务通道。"""
+
+    try:
+        return harness_service.propose(payload)
+    except HarnessBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HarnessMisconfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except HarnessBaselineNotDiscriminating as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/governance/harness/reports")
+def harness_reports(limit: int = Query(default=20, ge=1, le=200)) -> dict[str, Any]:
+    """候选报告索引（只读，与 /governance 同源）。"""
+
+    try:
+        return harness_service.reports(limit=limit)
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/governance/harness/reports/{transaction_id}")
+def harness_report(transaction_id: str) -> dict[str, Any]:
+    """单个候选的完整可复现报告。"""
+
+    try:
+        return harness_service.report(transaction_id)
+    except HarnessDisabled as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/knowledge/status")

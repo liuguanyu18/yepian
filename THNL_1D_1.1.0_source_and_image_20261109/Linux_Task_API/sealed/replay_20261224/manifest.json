@@ -1,0 +1,27 @@
+{
+  "evaluator_version": "thnl-sealed-replay-20261224",
+  "files": {
+    "cases.jsonl": "aa36bdbd486ff56bb661f31c56e92292a4521a17f40dd68a335487f74acc003f",
+    "evaluator.json": "5f40cb8c49f83382153b47dab1a5eebd11b88ac82033b83fdac2a045d1b8756e",
+    "exclusions.jsonl": "e95de9d040fd245dd94102180cd9948b339bcfabb54884672dc7d6c2ceda3255"
+  },
+  "rules": {
+    "acceptance": "所有守卫任务通过，且相对基线至少一项严格改进",
+    "guard_tasks": [
+      "REPLAY-20261118_150954_thnl",
+      "REPLAY-20261119_114010_thnl",
+      "REPLAY-20261119_114917_thnl",
+      "REPLAY-20261210_105341_thnl",
+      "SELF-INSTRUCTIONS",
+      "SELF-KNOWLEDGE",
+      "SELF-TOOL-POLICY"
+    ],
+    "repeat": 3
+  },
+  "schema": "thnl.sealed-replay.v1",
+  "sealed_at": "2026-12-24",
+  "source": {
+    "note": "只冻结历史作业的可核对指纹，不复制工件；重放判定为“密封证据存在且未被改写”。",
+    "runtime_data_root": "d:\\apps\\叶片项目\\THNL_1D_1.1.0_source_and_image_20261109\\Linux_Task_API\\data"
+  }
+}

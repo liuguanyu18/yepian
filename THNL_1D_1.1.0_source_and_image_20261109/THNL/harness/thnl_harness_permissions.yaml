@@ -1,0 +1,32 @@
+schema: thnl.harness.permissions.v1
+# 默认拒绝：未列出的动作一律拒绝；动作下列出键即为白名单，空列表表示该动作不限键。
+allowed_actions:
+  replace_instruction:
+    - instructions
+  add_or_update_knowledge: []
+  update_tool_config:
+    - validation_required
+    - route
+# 只读资产：候选版本不得写入（由发布版本整体替换）
+read_only_assets:
+  - evaluator
+  - input_contract
+  - sealed_test_set
+  - release_rules
+  - resource_ledger
+forbidden_task_splits:
+  - sealed_test
+  - wet_lab
+# 槽位契约：自检任务 SELF-* 按这里的要求判定候选是否合格
+harness_slots:
+  required_knowledge:
+    - blade_thermal_limits
+    - s2_convergence_rules
+    - evaluator_contract_notes
+  required_sections:
+    - "## 输入契约"
+    - "## 工况与约束"
+    - "## 输出要求"
+  max_instruction_chars: 6000
+  required_tool_config:
+    route: verified
